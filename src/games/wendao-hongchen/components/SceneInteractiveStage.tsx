@@ -408,28 +408,20 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
           )}
         </div>
 
-        {/* 1) 主线关键抉择：3 种搞笑风格选项 */}
+        {/* 1) 主线剧情抉择（纯净沉浸式选项，无风格标签） */}
         {isAtIntroChoiceStep && currentQuest ? (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="flex flex-col gap-2">
             {currentQuest.introChoices.map((opt, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => pickQuestIntroChoice(idx)}
-                className="flex flex-col gap-1 rounded-xl border border-amber-400/50 bg-[#10182b]/92 px-3.5 py-2.5 text-left backdrop-blur-md transition-all hover:border-amber-300 hover:bg-amber-500/20 hover:shadow-[0_0_20px_rgba(251,191,36,0.3)] cursor-pointer"
+                className="group flex items-center gap-3 rounded-xl border border-amber-400/45 bg-[#10182b]/92 px-4 py-2.5 text-left backdrop-blur-md transition-all hover:border-amber-300 hover:bg-amber-500/20 hover:shadow-[0_0_20px_rgba(251,191,36,0.28)] cursor-pointer"
               >
-                <span
-                  className={`w-fit rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                    opt.styleTag === '现代整活'
-                      ? 'bg-amber-400 text-slate-950'
-                      : opt.styleTag === '嘴甜撩人'
-                        ? 'bg-rose-400 text-slate-950'
-                        : 'bg-sky-400 text-slate-950'
-                  }`}
-                >
-                  {opt.styleTag}
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-amber-300/60 bg-amber-500/20 font-serif-cn text-xs font-bold text-amber-200 transition-colors group-hover:bg-amber-400 group-hover:text-slate-950">
+                  {['壹', '贰', '叁'][idx] ?? idx + 1}
                 </span>
-                <span className="font-serif-cn text-sm text-amber-50">{opt.label}</span>
+                <span className="font-serif-cn text-sm leading-relaxed text-amber-50">{opt.label}</span>
               </button>
             ))}
           </div>
