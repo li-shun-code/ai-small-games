@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Cpu, FolderOpen, Sparkles, Swords } from 'lucide-react';
+import { ArrowLeft, Cpu, FolderOpen, RotateCcw, Sparkles, Swords } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { sfx } from '@/core/sfx';
 import { useLLMStore } from '@/platform/store/useLLMStore';
+import { DESTINY_PERKS, loadNgPlusMeta, type NgPlusMetaState } from '../data/expansions';
 import { ORIGINS, SPIRIT_ROOTS } from '../data/world';
 import { useXiuxianStore } from '../store/useXiuxianStore';
 import type { OriginId, SpiritRootId } from '../types';
@@ -19,15 +20,25 @@ export function CharacterSetupModal() {
   const [name, setName] = useState('林清玄');
   const [origin, setOrigin] = useState<OriginId>('clan_branch');
   const [spiritRoot, setSpiritRoot] = useState<SpiritRootId>('chaos');
+  const [carriedPerkId, setCarriedPerkId] = useState<string>('');
+  const [ngMeta, setNgMeta] = useState<NgPlusMetaState>({
+    reincarnationCount: 0,
+    unlockedEndingIds: [],
+    unlockedSkins: [],
+    unlockedPets: [],
+  });
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     refreshSlots();
+    const meta = loadNgPlusMeta();
+    setNgMeta(meta);
+    if (meta.carriedPerkId) setCarriedPerkId(meta.carriedPerkId);
   }, [refreshSlots]);
 
   const handleStart = async () => {
     setStarting(true);
-    await initGame(name, origin, spiritRoot);
+    await initGame(name, origin, spiritRoot, carriedPerkId || undefined);
     setStarting(false);
   };
 
@@ -181,6 +192,49 @@ export function CharacterSetupModal() {
                 })}
               </div>
             </div>
+
+            {(ngMeta.reincarnationCount > 0 || ngMeta.unlockedEndingIds.length > 0) && (
+              <div className="space-y-2 rounded-xl border border-purple-400/40 bg-purple-950/25 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 font-serif-cn text-sm font-bold text-purple-200">
+                    <RotateCcw className="h-4 w-4 text-purple-300" />
+                    多周目轮回 · 第 {ngMeta.reincarnationCount + 1} 世（已解锁 {ngMeta.unlockedEndingIds.length} 结局）
+                  </span>
+                  <span className="text-[11px] text-purple-300">可继承 1 枚先天本命词条开局</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCarriedPerkId('')}
+                    className={`rounded-lg border px-2.5 py-1 text-xs cursor-pointer ${
+                      !carriedPerkId
+                        ? 'border-purple-300 bg-purple-500/30 font-bold text-white'
+                        : 'border-white/15 bg-black/40 text-slate-300'
+                    }`}
+                  >
+                    不继承
+                  </button>
+                  {DESTINY_PERKS.slice(0, 6).map((perk) => (
+                    <button
+                      key={perk.id}
+                      type="button"
+                      onClick={() => {
+                        sfx.click();
+                        setCarriedPerkId(perk.id);
+                      }}
+                      title={perk.desc}
+                      className={`rounded-lg border px-2.5 py-1 text-xs cursor-pointer ${
+                        carriedPerkId === perk.id
+                          ? 'border-amber-300 bg-amber-500/25 font-bold text-amber-100'
+                          : 'border-white/15 bg-black/40 text-slate-300 hover:border-purple-400/40'
+                      }`}
+                    >
+                      {perk.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex justify-end pt-2">
               <Button

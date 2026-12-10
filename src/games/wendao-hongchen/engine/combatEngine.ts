@@ -1,4 +1,6 @@
 import { CHARACTER_DEFS } from '../data/characters';
+import { ARTIFACT_CORE_BY_ID } from '../data/expansions';
+import { PET_BY_ID } from '../data/petsAndPuzzles';
 import { REALMS, SPIRIT_ROOTS } from '../data/world';
 import type {
   CharacterId,
@@ -67,6 +69,12 @@ export interface CombatBattleState {
   lastHitUid: string | null;
   lastFloatingText: Record<string, string>;
   lastCast: CombatCastEvent | null;
+  activePerks?: string[];
+}
+
+export interface CombatBuffOptions {
+  atkBonusPct?: number;
+  enemyDefDown?: boolean;
 }
 
 const PLAYER_SKILLS: CombatSkill[] = [
@@ -106,23 +114,70 @@ export function createCombatBattle(
   state: XiuxianSaveState,
   encounter: CombatEncounterDef,
   assistIds: CharacterId[],
+  options?: CombatBuffOptions,
 ): CombatBattleState {
   const realm = REALMS[Math.min(state.player.realmIndex, REALMS.length - 1)];
   const root = SPIRIT_ROOTS[state.player.spiritRoot];
+  const perks = state.player.destinyPerks ?? [];
 
+  let bonusAtkPct = options?.atkBonusPct ?? 0;
+  let bonusCritPct = 0;
+  let bonusSpdPct = 0;
+  let bonusHpFlat = 0;
+  let bonusStartFire = 0;
+
+  if (perks.includes('perk_heart_seal')) {
+    bonusSpdPct += 15;
+    bonusCritPct += 15;
+    bonusStartFire += 2;
+  }
+  if (perks.includes('perk_ten_li_sword')) {
+    bonusAtkPct += 18;
+  }
+
+  if (state.natalArtifact) {
+    bonusHpFlat += (state.natalArtifact.forgeLevel - 1) * 25;
+    bonusAtkPct += (state.natalArtifact.firmwareLevel - 1) * 4;
+    for (const cid of state.natalArtifact.equippedCores) {
+      const core = ARTIFACT_CORE_BY_ID[cid];
+      if (core) {
+        bonusAtkPct += core.atkBonusPct;
+        bonusCritPct += core.critBonusPct;
+        bonusHpFlat += core.hpBonus;
+      }
+    }
+  }
+
+  if (state.activePetId) {
+    const petDef = PET_BY_ID[state.activePetId as keyof typeof PET_BY_ID];
+    const petRt = state.pets?.[state.activePetId];
+    if (petDef && petRt?.unlocked) {
+      const stageMult = 1 + (petRt.evolutionStage - 1) * 0.25;
+      bonusAtkPct += Math.round(petDef.combatBonus.atkPct * stageMult);
+      bonusCritPct += Math.round(petDef.combatBonus.critPct * stageMult);
+      bonusHpFlat += Math.round(petDef.combatBonus.hpBonus * stageMult);
+      bonusStartFire += petDef.combatBonus.startFire ?? 0;
+    }
+  }
+
+  const atkMultAll = 1 + bonusAtkPct / 100;
+  const spdMultAll = 1 + bonusSpdPct / 100;
+  const critAddAll = bonusCritPct / 100;
+
+  const playerMaxHp = Math.round(1080 * realm.hpMult) + bonusHpFlat;
   const playerUnit: CombatUnit = {
     uid: 'ally_player',
     side: 'ally',
     name: state.player.name,
     title: `${realm.name}修士`,
     avatarLabel: state.player.name.slice(0, 1) || '道',
-    maxHp: Math.round(1080 * realm.hpMult),
-    hp: Math.round(1080 * realm.hpMult),
+    maxHp: playerMaxHp,
+    hp: playerMaxHp,
     shield: 0,
-    atk: Math.round(145 * realm.atkMult),
+    atk: Math.round(145 * realm.atkMult * atkMultAll),
     def: Math.round(80 * realm.hpMult * 0.85),
-    spd: 118 + root.speedBonus,
-    critRate: 0.2 + state.player.mindset * 0.001,
+    spd: Math.round((118 + root.speedBonus) * spdMultAll),
+    critRate: Math.min(0.95, 0.2 + state.player.mindset * 0.001 + critAddAll),
     actionBar: 35,
     buffs: { atkUp: 0, spdUp: 0 },
     debuffs: { defDown: 0, slow: 0, bleed: 0 },
@@ -137,7 +192,7 @@ export function createCombatBattle(
     const rt = state.characters[cid];
     const relationMult = 1 + Math.max(0, rt.relation) * 0.004 + (rt.daoCompanion ? 0.15 : 0);
     const cp = def.combatProfile;
-    const maxHp = Math.round(cp.baseHp * realm.hpMult * relationMult);
+    const maxHp = Math.round(cp.baseHp * realm.hpMult * relationMult) + bonusHpFlat;
     allyUnits.push({
       uid: `ally_${cid}`,
       side: 'ally',
@@ -149,10 +204,10 @@ export function createCombatBattle(
       maxHp,
       hp: maxHp,
       shield: 0,
-      atk: Math.round(cp.baseAtk * realm.atkMult * relationMult),
+      atk: Math.round(cp.baseAtk * realm.atkMult * relationMult * atkMultAll),
       def: Math.round(cp.baseDef * realm.hpMult * 0.85),
-      spd: cp.baseSpd,
-      critRate: cp.critRate + (rt.daoCompanion ? 0.12 : 0),
+      spd: Math.round(cp.baseSpd * spdMultAll),
+      critRate: Math.min(0.95, cp.critRate + (rt.daoCompanion ? 0.12 : 0) + critAddAll),
       actionBar: 25,
       buffs: { atkUp: 0, spdUp: 0 },
       debuffs: { defDown: 0, slow: 0, bleed: 0 },
@@ -168,24 +223,25 @@ export function createCombatBattle(
     title: e.title,
     avatarUrl: e.avatarUrl,
     avatarLabel: e.avatarLabel,
-    maxHp: e.maxHp,
-    hp: e.maxHp,
+    maxHp: options?.enemyDefDown ? Math.round(e.maxHp * 0.75) : e.maxHp,
+    hp: options?.enemyDefDown ? Math.round(e.maxHp * 0.75) : e.maxHp,
     shield: 0,
     atk: e.atk,
-    def: e.def,
+    def: options?.enemyDefDown ? Math.round(e.def * 0.75) : e.def,
     spd: e.spd,
     critRate: 0.12,
     actionBar: 15,
     buffs: { atkUp: 0, spdUp: 0 },
-    debuffs: { defDown: 0, slow: 0, bleed: 0 },
+    debuffs: { defDown: options?.enemyDefDown ? 3 : 0, slow: 0, bleed: 0 },
     skills: e.skills,
     alive: true,
   }));
 
+  const startFire = Math.min(8, 3 + bonusStartFire);
   const initial: CombatBattleState = {
     encounter,
     units: [...allyUnits, ...enemyUnits],
-    spiritFire: 3,
+    spiritFire: startFire,
     maxSpiritFire: 8,
     fireProgress: 0,
     roundNumber: 1,
@@ -194,13 +250,14 @@ export function createCombatBattle(
     logs: [
       {
         id: 'init',
-        text: `【${encounter.title}】斗法开启！全队共享初始 3 点星火，依速度推进左侧行动条。`,
+        text: `【${encounter.title}】斗法开启！全队共享初始 ${startFire} 点星火${bonusAtkPct > 0 ? `（增益攻击 +${bonusAtkPct}%）` : ''}。`,
         tone: 'system',
       },
     ],
     lastHitUid: null,
     lastFloatingText: {},
     lastCast: null,
+    activePerks: perks,
   };
 
   return advanceActionBarToNextTurn(initial);
@@ -358,7 +415,8 @@ export function executeCombatSkill(
     } else {
       const notes: string[] = [];
       if (skill.powerRatio > 0) {
-        const healAmt = Math.round(t.maxHp * skill.powerRatio);
+        const healMult = actor.side === 'ally' && battle.activePerks?.includes('perk_healer_dad') ? 1.3 : 1;
+        const healAmt = Math.round(t.maxHp * skill.powerRatio * healMult);
         t.hp = Math.min(t.maxHp, t.hp + healAmt);
         notes.push(`+${healAmt}`);
       }
@@ -394,6 +452,9 @@ export function executeCombatSkill(
   if (actor.side === 'ally') {
     if (skill.gainFire) {
       spiritFire = Math.min(battle.maxSpiritFire, spiritFire + skill.gainFire);
+    }
+    if (skill.fireCost === 0 && battle.activePerks?.includes('perk_fast_charge') && Math.random() < 0.6) {
+      spiritFire = Math.min(battle.maxSpiritFire, spiritFire + 1);
     }
     fireProgress += 1;
     if (fireProgress >= 5) {

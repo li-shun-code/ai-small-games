@@ -29,14 +29,63 @@ export type OriginId = 'humble_rogue' | 'clan_branch' | 'sect_servant';
 export type SpiritRootId = 'sword' | 'fire_wood' | 'thunder' | 'chaos';
 export type PhaseType = 'early' | 'mid' | 'late';
 
+export type RegionId =
+  | 'taisu_sect'
+  | 'cangming_market'
+  | 'jinhuo_forge'
+  | 'youwei_pavilion'
+  | 'feiyue_palace'
+  | 'outer_wilds';
+
 export type SceneId =
+  // 太素观星阁（6殿）
   | 'taisu_terrace'
+  | 'taisu_main_hall'
   | 'herb_garden'
-  | 'mirage_market'
   | 'snow_sword_peak'
-  | 'battle_arena';
+  | 'tianji_workshop'
+  | 'battle_arena'
+  // 沧溟蜃楼（3处）
+  | 'mirage_market'
+  | 'mirage_treasure_hall'
+  | 'tingchao_teahouse'
+  // 烬火锻庭（2殿）
+  | 'jinhuo_forge_hall'
+  | 'bailian_sword_stage'
+  // 幽微斋（2殿）
+  | 'youwei_star_pavilion'
+  | 'moying_library'
+  // 绯月魔宫（2殿）
+  | 'feiyue_main_hall'
+  | 'blood_moon_altar'
+  // 九霄外域·妖地秘境（4处）
+  | 'wild_cliff_slope'
+  | 'wild_bamboo_forest'
+  | 'wild_cold_abyss'
+  | 'wild_star_abyss';
 
 export type QuestStage = 'intro' | 'active' | 'turnin' | 'completed';
+
+export interface NatalArtifactState {
+  name: string;
+  forgeLevel: number;
+  firmwareLevel: number;
+  equippedCores: string[];
+  unlockedCores: string[];
+}
+
+export interface PetRuntimeState {
+  id: string;
+  unlocked: boolean;
+  intimacy: number;
+  evolutionStage: 1 | 2 | 3;
+}
+
+export interface CaveFacilitiesState {
+  spiritArray: number;
+  herbGreenhouse: number;
+  teaShop: number;
+}
 
 export interface PlayerState {
   name: string;
@@ -59,6 +108,11 @@ export interface PlayerState {
     cunning: number;         // 机变权谋
     romantic: number;        // 痴情红尘
   };
+  sectRank?: 0 | 1 | 2 | 3 | 4;
+  tournamentWins?: number;
+  destinyPerks?: string[];
+  reincarnationCount?: number;
+  reputation?: number;
 }
 
 export interface ChatMessage {
@@ -81,6 +135,8 @@ export interface CharacterRuntimeState {
   lastGiftTurn: number;
   chatHistory: ChatMessage[];
 }
+
+export type CharacterRuntime = CharacterRuntimeState;
 
 export interface InventoryItem {
   itemId: string;
@@ -125,6 +181,11 @@ export interface XiuxianSaveState {
   factLedger: string[];      // 硬事实账本（最多 15 条，防 AI 吃书）
   branchTags: string[];
   quest?: QuestProgressState;
+  natalArtifact?: NatalArtifactState;
+  pets?: Record<string, PetRuntimeState>;
+  activePetId?: string | null;
+  caveFacilities?: CaveFacilitiesState;
+  activeNewsIds?: string[];
   story: {
     chapter: number;         // 1 ~ 4 幕
     location: string;

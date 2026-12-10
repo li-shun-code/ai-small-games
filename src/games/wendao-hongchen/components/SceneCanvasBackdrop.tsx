@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
+import { MAP_SCENE_BY_ID } from '../data/mainQuests';
 import { usePortraitStore } from '../store/usePortraitStore';
+import type { SceneId } from '../types';
 
 interface Props {
   location: string;
+  sceneId?: SceneId | null;
   isTitleScreen?: boolean;
 }
 
 interface SceneConfig {
   bgKey: string;
+  bgUrl?: string;
   skyTop: string;
   skyMid: string;
   skyBottom: string;
@@ -16,7 +20,11 @@ interface SceneConfig {
   isSnow?: boolean;
 }
 
-function getLocationConfig(location: string, isTitleScreen?: boolean): SceneConfig {
+function getLocationConfig(
+  location: string,
+  sceneId?: SceneId | null,
+  isTitleScreen?: boolean,
+): SceneConfig {
   if (isTitleScreen) {
     return {
       bgKey: 'cover',
@@ -27,9 +35,16 @@ function getLocationConfig(location: string, isTitleScreen?: boolean): SceneConf
       particleColor: 'rgba(253, 230, 138, 0.85)',
     };
   }
-  if (location.includes('百草') || location.includes('悬圃')) {
+
+  const sceneDef = sceneId ? MAP_SCENE_BY_ID[sceneId] : undefined;
+  const bgKey = sceneDef
+    ? sceneDef.bgUrl.split('/').pop()?.replace(/\.webp$/, '') || 'bg_taisu_terrace'
+    : 'bg_taisu_terrace';
+
+  if (location.includes('百草') || location.includes('悬圃') || location.includes('竹林')) {
     return {
-      bgKey: 'bg_herb_garden',
+      bgKey,
+      bgUrl: sceneDef?.bgUrl,
       skyTop: '#071618',
       skyMid: '#0e2a2c',
       skyBottom: '#10221e',
@@ -37,9 +52,16 @@ function getLocationConfig(location: string, isTitleScreen?: boolean): SceneConf
       particleColor: 'rgba(167, 243, 208, 0.82)',
     };
   }
-  if (location.includes('沧溟') || location.includes('海市') || location.includes('蜃楼') || location.includes('夜市')) {
+  if (
+    location.includes('沧溟') ||
+    location.includes('海市') ||
+    location.includes('蜃楼') ||
+    location.includes('夜市') ||
+    location.includes('茶寮')
+  ) {
     return {
-      bgKey: 'bg_mirage_market',
+      bgKey,
+      bgUrl: sceneDef?.bgUrl,
       skyTop: '#0d091c',
       skyMid: '#1f1538',
       skyBottom: '#151029',
@@ -47,9 +69,10 @@ function getLocationConfig(location: string, isTitleScreen?: boolean): SceneConf
       particleColor: 'rgba(253, 224, 71, 0.8)',
     };
   }
-  if (location.includes('听雪') || location.includes('剑坪') || location.includes('剑雪')) {
+  if (location.includes('剑雪') || location.includes('寒潭')) {
     return {
-      bgKey: 'bg_snow_sword_peak',
+      bgKey,
+      bgUrl: sceneDef?.bgUrl,
       skyTop: '#08111f',
       skyMid: '#12243b',
       skyBottom: '#0c1626',
@@ -58,18 +81,31 @@ function getLocationConfig(location: string, isTitleScreen?: boolean): SceneConf
       isSnow: true,
     };
   }
-  if (location.includes('演武')) {
+  if (location.includes('绯月') || location.includes('血月') || location.includes('烬火') || location.includes('赤炎') || location.includes('演武')) {
     return {
-      bgKey: 'bg_battle_arena',
-      skyTop: '#090714',
-      skyMid: '#1b1130',
-      skyBottom: '#0c0918',
+      bgKey,
+      bgUrl: sceneDef?.bgUrl,
+      skyTop: '#16070f',
+      skyMid: '#2a0f1c',
+      skyBottom: '#100712',
       glowColor: 'rgba(244, 63, 94, 0.24)',
-      particleColor: 'rgba(251, 191, 36, 0.85)',
+      particleColor: 'rgba(251, 146, 60, 0.85)',
+    };
+  }
+  if (location.includes('幽微') || location.includes('藏经') || location.includes('天机')) {
+    return {
+      bgKey,
+      bgUrl: sceneDef?.bgUrl,
+      skyTop: '#060d1f',
+      skyMid: '#0e1e3a',
+      skyBottom: '#091224',
+      glowColor: 'rgba(56, 189, 248, 0.24)',
+      particleColor: 'rgba(186, 230, 253, 0.85)',
     };
   }
   return {
-    bgKey: 'bg_taisu_terrace',
+    bgKey,
+    bgUrl: sceneDef?.bgUrl,
     skyTop: '#060a16',
     skyMid: '#101b34',
     skyBottom: '#0b1020',
@@ -79,13 +115,14 @@ function getLocationConfig(location: string, isTitleScreen?: boolean): SceneConf
 }
 
 /**
- * 实拍影视级全屏场景底图 + 轻量 60fps 漂浮星尘/落雪粒子层
+ * 实拍影视级全屏场景底图 + 轻量 60fps 漂浮星尘/落雪粒子层（待生图场景自动优雅呈现水墨氛围占位）
  */
-export function SceneCanvasBackdrop({ location, isTitleScreen = false }: Props) {
+export function SceneCanvasBackdrop({ location, sceneId, isTitleScreen = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const customMap = usePortraitStore((s) => s.customMap);
-  const config = getLocationConfig(location, isTitleScreen);
-  const effectiveBgUrl = customMap[config.bgKey] || `./assets/games/wendao-hongchen/${config.bgKey}.webp`;
+  const config = getLocationConfig(location, sceneId, isTitleScreen);
+  const effectiveBgUrl =
+    customMap[config.bgKey] || config.bgUrl || `./assets/games/wendao-hongchen/${config.bgKey}.webp`;
   const [imgLoaded, setImgLoaded] = useState(false);
 
   useEffect(() => {
@@ -164,7 +201,6 @@ export function SceneCanvasBackdrop({ location, isTitleScreen = false }: Props) 
         background: `linear-gradient(180deg, ${config.skyTop} 0%, ${config.skyMid} 55%, ${config.skyBottom} 100%)`,
       }}
     >
-      {/* 实拍影视级场景全屏背景图 */}
       <img
         src={effectiveBgUrl}
         alt={location}
@@ -174,7 +210,6 @@ export function SceneCanvasBackdrop({ location, isTitleScreen = false }: Props) 
           imgLoaded ? 'opacity-100' : 'opacity-0'
         }`}
       />
-      {/* 电影级暗角与底部对话可读性渐层 */}
       <div
         className="absolute inset-0"
         style={{
@@ -182,7 +217,6 @@ export function SceneCanvasBackdrop({ location, isTitleScreen = false }: Props) 
             'radial-gradient(ellipse at 50% 35%, rgba(6,10,22,0.12) 0%, rgba(6,10,22,0.62) 72%, rgba(5,8,18,0.92) 100%)',
         }}
       />
-      {/* 60fps 星尘 / 飞雪轻粒子 */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
     </div>
   );

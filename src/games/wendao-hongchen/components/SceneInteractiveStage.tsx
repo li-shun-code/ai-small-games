@@ -1,20 +1,22 @@
 import { useState } from 'react';
 import {
-  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   Coins,
+  Gavel,
   Gift,
   Heart,
+  Map,
   MessageCircle,
   Send,
   ShoppingBag,
   Sparkles,
   Square,
   Swords,
+  Trophy,
   Users,
   X,
   Zap,
@@ -24,9 +26,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { sfx } from '@/core/sfx';
 import { CHARACTER_DEFS, CHARACTER_LIST, ROMANCE_IDS } from '../data/characters';
-import { COMBAT_ENCOUNTER_LIST } from '../data/enemies';
+import { COMBAT_ENCOUNTER_LIST, COMBAT_ENCOUNTERS } from '../data/enemies';
 import { ITEM_CATALOG, ITEM_LIST } from '../data/items';
-import { MAIN_QUEST_STEPS, MAP_SCENE_BY_ID } from '../data/mainQuests';
+import { MAIN_QUEST_STEPS, MAP_SCENE_BY_ID, WORLD_REGION_BY_ID } from '../data/mainQuests';
 import { CHARACTER_OUTFITS, resolveStoryOutfit, type OutfitId } from '../data/outfits';
 import { REALMS } from '../data/world';
 import { useXiuxianStore } from '../store/useXiuxianStore';
@@ -59,7 +61,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
   const storyLoading = useXiuxianStore((s) => s.storyLoading);
   const storyStreamingText = useXiuxianStore((s) => s.storyStreamingText);
 
-  const returnToMap = useXiuxianStore((s) => s.returnToMap);
+  const openWorldMap = useXiuxianStore((s) => s.openWorldMap);
   const enterScene = useXiuxianStore((s) => s.enterScene);
   const advanceStoryBeat = useXiuxianStore((s) => s.advanceStoryBeat);
   const pickQuestIntroChoice = useXiuxianStore((s) => s.pickQuestIntroChoice);
@@ -71,6 +73,8 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
   const abortStory = useXiuxianStore((s) => s.abortStory);
   const setSelectedChatChar = useXiuxianStore((s) => s.setSelectedChatChar);
   const startCombatEncounter = useXiuxianStore((s) => s.startCombatEncounter);
+  const setTournamentOpen = useXiuxianStore((s) => s.setTournamentOpen);
+  const setAuctionOpen = useXiuxianStore((s) => s.setAuctionOpen);
   const pushToast = useXiuxianStore((s) => s.pushToast);
 
   const resolveAlchemyMiniGame = useXiuxianStore((s) => s.resolveAlchemyMiniGame);
@@ -82,6 +86,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
   const [shopOpen, setShopOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
   const [arenaOpen, setArenaOpen] = useState(false);
+  const [wildBossOpen, setWildBossOpen] = useState(false);
   const [alchemyOpen, setAlchemyOpen] = useState(false);
   const [gambleOpen, setGambleOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
@@ -161,7 +166,11 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         )
       : manualChoice;
 
-  const discount = save.player.origin === 'humble_rogue' ? 0.8 : 1.0;
+  const perks = save.player.destinyPerks ?? [];
+  const newsIds = save.activeNewsIds ?? [];
+  let discount = save.player.origin === 'humble_rogue' ? 0.8 : 1.0;
+  if (perks.includes('perk_pdd_master')) discount = Math.min(discount, 0.75);
+  if (newsIds.includes('news_market_sale')) discount *= 0.85;
 
   const toggleAssist = (id: CharacterId) => {
     sfx.click();
@@ -181,6 +190,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
     return true;
   };
 
+  const wildEncounter = scene.wildEncounterId ? COMBAT_ENCOUNTERS[scene.wildEncounterId] : undefined;
+  const currentRegion = WORLD_REGION_BY_ID[scene.regionId];
+
   const handleActionClick = (actionId: (typeof scene.actions)[number]['id']) => {
     if (actionId === 'open_shop') {
       sfx.click();
@@ -190,6 +202,15 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
     if (actionId === 'open_arena') {
       sfx.click();
       setArenaOpen(true);
+      return;
+    }
+    if (actionId === 'fight_wild_boss') {
+      sfx.click();
+      if (wildEncounter) {
+        setWildBossOpen(true);
+      } else {
+        setArenaOpen(true);
+      }
       return;
     }
     if (actionId === 'open_gamble') {
@@ -224,10 +245,21 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
     performSceneAction(actionId, activeCharId);
   };
 
-  // 一键执行“当前主线最明确的下一步”，让玩家永远不会迷茫！
+  // 跨地点严禁直接瞬移：必须点开世界舆图亲自御剑前往；人已在目标地点则直接执行行动
+  const requiredSceneId = !currentQuest
+    ? null
+    : q.stage === 'intro'
+      ? currentQuest.introScene
+      : q.stage === 'turnin'
+        ? currentQuest.turnInScene
+        : currentQuest.targetScene;
+  const needTravelViaMap = Boolean(requiredSceneId && requiredSceneId !== activeSceneId);
+  const requiredScene = requiredSceneId ? MAP_SCENE_BY_ID[requiredSceneId] : null;
+  const requiredRegion = requiredScene ? WORLD_REGION_BY_ID[requiredScene.regionId] : null;
+
   const handlePrimaryQuestCta = () => {
-    if (!currentQuest) {
-      returnToMap();
+    if (!currentQuest || needTravelViaMap) {
+      openWorldMap(null);
       return;
     }
     if (q.stage === 'turnin') {
@@ -238,43 +270,47 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
       enterScene(currentQuest.introScene);
       return;
     }
-    // q.stage === 'active'
-    if (currentQuest.targetScene !== activeSceneId) {
-      enterScene(currentQuest.targetScene);
-      return;
-    }
     if (currentQuest.highlightAction) {
       handleActionClick(currentQuest.highlightAction);
       return;
     }
-    enterScene(currentQuest.targetScene);
+    openWorldMap(null);
   };
 
   const primaryCtaText = !currentQuest
-    ? '主线已全部通关 · 返回宗门地图自由游玩'
-    : q.stage === 'turnin'
-      ? `✦ 任务达成！立即交付【${currentQuest.title}】并开启下一幕`
-      : q.stage === 'intro'
-        ? `❗ 前往【${MAP_SCENE_BY_ID[currentQuest.introScene].name}】触发下一幕剧情`
-        : currentQuest.nextCtaLabel;
+    ? '主线已全部通关 · 打开世界舆图自由游历'
+    : needTravelViaMap && requiredScene && requiredRegion
+      ? q.stage === 'turnin'
+        ? `打开世界舆图 · 前往【${requiredRegion.name} · ${requiredScene.name}】交付任务`
+        : `打开世界舆图 · 前往【${requiredRegion.name} · ${requiredScene.name}】`
+      : q.stage === 'turnin'
+        ? `✦ 任务达成！立即交付【${currentQuest.title}】并开启下一幕`
+        : q.stage === 'intro'
+          ? `❗ 触发本幕剧情【${currentQuest.title}】`
+          : currentQuest.nextCtaLabel;
 
   return (
     <div className="relative z-10 flex flex-1 flex-col justify-between px-3 pb-4 pt-3 sm:px-6 lg:px-10">
-      {/* 极简顶部：只留左上「返回地图+地名」与右上「单个互动菜单按钮」 */}
+      {/* 极简顶部：左上「打开世界舆图 + 宗门·殿宇坐标」与右上「人物互动菜单」 */}
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Button
             size="sm"
             variant="outline"
-            onClick={returnToMap}
-            className="gap-1.5 border-amber-400/35 bg-black/55 text-amber-100 backdrop-blur-md hover:bg-amber-500/20"
+            onClick={() => openWorldMap(null)}
+            className="gap-1.5 border-amber-400/45 bg-black/60 text-amber-100 backdrop-blur-md hover:bg-amber-500/20"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            宗门地图
+            <Map className="h-3.5 w-3.5 text-amber-300" />
+            世界舆图
           </Button>
-          <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1 font-serif-cn text-xs font-semibold text-amber-200/95 backdrop-blur-md">
-            {scene.name}
-          </span>
+          <button
+            type="button"
+            onClick={() => openWorldMap(scene.regionId)}
+            title="查看本宗门各殿"
+            className="rounded-full border border-white/15 bg-black/45 px-3 py-1 font-serif-cn text-xs font-semibold text-amber-200/95 backdrop-blur-md transition hover:border-amber-300/60 cursor-pointer"
+          >
+            {currentRegion.name} · {scene.name}
+          </button>
         </div>
 
         <div className="relative">
@@ -552,6 +588,48 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
             {freeActionsOpen && (
               <div className="space-y-2 rounded-2xl border border-amber-400/25 bg-[#0b101e]/92 p-3 backdrop-blur-xl">
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {(activeSceneId === 'battle_arena' || activeSceneId === 'bailian_sword_stage') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.click();
+                        setTournamentOpen(true);
+                      }}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/45 bg-amber-500/15 px-3 py-2 text-left transition hover:border-amber-300 hover:bg-amber-500/25 cursor-pointer"
+                    >
+                      <div>
+                        <p className="flex items-center gap-1 font-serif-cn text-xs font-bold text-amber-200">
+                          <Trophy className="h-3.5 w-3.5" />
+                          九霄天骄大比
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-300">三轮晋级赛 + 赛前押注</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] text-amber-200">
+                        大比
+                      </span>
+                    </button>
+                  )}
+                  {(activeSceneId === 'mirage_treasure_hall' || activeSceneId === 'mirage_market') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.click();
+                        setAuctionOpen(true);
+                      }}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-rose-400/45 bg-rose-500/15 px-3 py-2 text-left transition hover:border-rose-300 hover:bg-rose-500/25 cursor-pointer"
+                    >
+                      <div>
+                        <p className="flex items-center gap-1 font-serif-cn text-xs font-bold text-rose-200">
+                          <Gavel className="h-3.5 w-3.5" />
+                          珍宝阁拍卖行
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-300">竞拍极品奇珍与核心</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-rose-400/20 px-1.5 py-0.5 text-[10px] text-rose-200">
+                        拍卖
+                      </span>
+                    </button>
+                  )}
                   {scene.actions.map((act) => (
                     <button
                       key={act.id}
@@ -646,6 +724,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
       <SecretRealmModal
         open={realmOpen}
         playerRealmIndex={save.player.realmIndex}
+        hasLuckyPerk={perks.includes('perk_lucky_star')}
+        hasArchitectPerk={perks.includes('perk_architect')}
+        hasRealmNewsBoost={newsIds.includes('news_realm_double')}
         onClose={() => setRealmOpen(false)}
         onFinish={(res) => {
           setRealmOpen(false);
@@ -677,7 +758,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                 <h3 className="font-serif-cn text-lg font-bold text-amber-200">
                   云崖夜市 · 仙侠淘宝坊市
                 </h3>
-                {discount < 1 && <Badge variant="jade">拼夕夕砍价王 · 全场 8 折</Badge>}
+                {discount < 1 && <Badge variant="jade">折扣 {Math.round(discount * 100)}% 生效中</Badge>}
               </div>
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1 text-sm font-bold text-amber-300">
@@ -800,7 +881,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         </div>
       )}
 
-      {/* 演武场：7位红颜自由编队 + 15大阶梯式讨妖悬赏 */}
+      {/* 演武场：7位红颜自由编队 + 16大阶梯式讨妖悬赏 */}
       {arenaOpen && (
         <div
           onClick={() => setArenaOpen(false)}
@@ -927,6 +1008,102 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                   </button>
                 );
               })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 外域妖地专属：实地迎战盘踞妖兽编队弹窗 */}
+      {wildBossOpen && wildEncounter && (
+        <div
+          onClick={() => setWildBossOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl rounded-2xl border-2 border-rose-400/55 bg-[#0b101e] p-5 shadow-[0_0_40px_rgba(244,63,94,0.3)]"
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Swords className="h-5 w-5 text-rose-400" />
+                <div>
+                  <h3 className="font-serif-cn text-lg font-bold text-amber-100">
+                    {scene.name} · 迎战【{wildEncounter.title}】
+                  </h3>
+                  <p className="text-xs text-slate-400">{wildEncounter.subtitle}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWildBossOpen(false)}
+                className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mb-4 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
+              推荐境界：
+              <span className="font-bold text-amber-300">
+                {REALMS[Math.min(wildEncounter.recommendedRealm, REALMS.length - 1)].name}期
+              </span>
+              {' · '}胜出奖励：修为 +{wildEncounter.rewards.cultivation}、灵石 +
+              {wildEncounter.rewards.spiritStones}
+            </div>
+
+            <div className="mb-4 rounded-xl border border-sky-400/25 bg-sky-950/25 p-3">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-sky-200">
+                <Users className="h-3.5 w-3.5" />
+                点选最多 2 位同行助战红颜（已选 {selectedAssists.length}/2）：
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {HEROINE_ASSISTS.map((cid) => {
+                  const def = CHARACTER_DEFS[cid];
+                  const rel = save.characters[cid]?.relation ?? 0;
+                  const picked = selectedAssists.includes(cid);
+                  return (
+                    <button
+                      key={cid}
+                      type="button"
+                      onClick={() => toggleAssist(cid)}
+                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition cursor-pointer ${
+                        picked
+                          ? 'border-amber-300 bg-amber-400/20 text-amber-100 shadow'
+                          : 'border-white/15 bg-black/40 text-slate-300 hover:border-white/35'
+                      }`}
+                    >
+                      <span>{def.name}</span>
+                      <span className="text-[10px] text-amber-300">好感{rel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setWildBossOpen(false)}
+                className="border-white/20 bg-white/5 text-slate-200"
+              >
+                暂避锋芒
+              </Button>
+              <Button
+                size="lg"
+                onClick={() => {
+                  setWildBossOpen(false);
+                  startCombatEncounter(
+                    wildEncounter.id,
+                    selectedAssists.length
+                      ? selectedAssists
+                      : CHARACTER_LIST.slice(0, 2).map((c) => c.id),
+                  );
+                }}
+                className="flex-1 gap-2 bg-gradient-to-r from-rose-500 to-amber-400 font-serif-cn font-bold text-slate-950 shadow-lg hover:from-rose-400 hover:to-amber-300"
+              >
+                <Swords className="h-4 w-4" />
+                亮剑出击 · 讨伐妖兽！
+              </Button>
             </div>
           </div>
         </div>

@@ -5,14 +5,28 @@ import { CHARACTER_DEFS, CHARACTER_LIST, ROMANCE_IDS } from '../src/games/wendao
 import { VIDEO_CUTSCENES } from '../src/games/wendao-hongchen/data/cutscenes';
 import { ENDING_CATALOG, ENDING_LIST } from '../src/games/wendao-hongchen/data/endings';
 import { COMBAT_ENCOUNTERS } from '../src/games/wendao-hongchen/data/enemies';
+import { STORY_EVENTS } from '../src/games/wendao-hongchen/data/events';
+import {
+  ARTIFACT_CORES,
+  AUCTION_LOTS,
+  CAVE_FACILITIES,
+  DESTINY_PERKS,
+  JIANGHU_NEWS_POOL,
+  REGION_RANDOM_ENCOUNTERS,
+  SECT_RANKS,
+  TOURNAMENT_ROUNDS,
+} from '../src/games/wendao-hongchen/data/expansions';
 import { ITEM_CATALOG } from '../src/games/wendao-hongchen/data/items';
 import {
   MAIN_QUEST_STEPS,
   MAP_SCENE_BY_ID,
   MAP_SCENES,
   TEN_DAY_LETTERS,
+  WORLD_REGION_BY_ID,
+  WORLD_REGIONS,
 } from '../src/games/wendao-hongchen/data/mainQuests';
 import { CHARACTER_OUTFITS } from '../src/games/wendao-hongchen/data/outfits';
+import { PET_DEFS, SECRET_REALM_CHEST_PUZZLES } from '../src/games/wendao-hongchen/data/petsAndPuzzles';
 import { getStageMaxCultivation, ORIGINS } from '../src/games/wendao-hongchen/data/world';
 import {
   createCombatBattle,
@@ -22,19 +36,10 @@ import {
 import { attemptBreakthrough } from '../src/games/wendao-hongchen/engine/eventDirector';
 import type { CharacterId, XiuxianSaveState } from '../src/games/wendao-hongchen/types';
 
-// 新增待生图角色与怪物清单（未上传前不阻塞单元测试，上传后自动校验）
+// 仅剩余 2 个动图尚未生成（其余全部场景/立绘/灵宠/扩展底图均已落盘校验）
 const PENDING_NEW_ASSETS = new Set<string>([
-  'murong_fei.webp',
-  'murong_fei_expr.webp',
   'murong_fei_anim.webp',
-  'su_wanxing.webp',
-  'su_wanxing_expr.webp',
   'su_wanxing_anim.webp',
-  'monster_spirit_ape.webp',
-  'monster_crimson_lotus.webp',
-  'monster_thunder_roc.webp',
-  'monster_bone_general.webp',
-  'boss_celestial_phoenix.webp',
 ]);
 
 function makeTestSave(): XiuxianSaveState {
@@ -70,6 +75,11 @@ function makeTestSave(): XiuxianSaveState {
       month: 3,
       phase: 'early',
       alignment: { righteous: 0, cunning: 0, romantic: 0 },
+      sectRank: 0,
+      tournamentWins: 0,
+      destinyPerks: [],
+      reincarnationCount: 0,
+      reputation: 0,
     },
     characters,
     inventory: [
@@ -111,20 +121,62 @@ function runTest(name: string, fn: () => void) {
   }
 }
 
-// 1. 静态引用完整性测试：确保所有主线节点、场景、人物、动作、道具、战斗关卡、结局 100% 合法
-runTest('12 步主线配置与场景/7红颜/16妖兽/15结局/4视频CG交叉引用完整无断链', () => {
+// 1. 静态引用完整性测试：确保所有主线节点、场景、人物、动作、道具、战斗关卡、结局、扩展系统 100% 合法
+runTest('12 步主线配置与6大势力/19场景/7红颜/21羁绊/16妖兽/17结局/8大扩展系统交叉引用完整无断链', () => {
   assert.equal(MAIN_QUEST_STEPS.length, 12, '主线应包含完整 12 步');
-  assert.equal(MAP_SCENES.length, 5, '宗门大地图应包含 5 个场景');
+  assert.equal(WORLD_REGIONS.length, 6, '九霄世界舆图应包含 6 大宗门与外域势力');
+  assert.equal(MAP_SCENES.length, 19, '世界舆图各宗门殿宇与外域险地应包含 19 个场景');
+
+  for (const region of WORLD_REGIONS) {
+    assert.ok(region.scenes.length >= 2, `势力 ${region.name} 至少应包含 2 个殿宇/地点`);
+    for (const sid of region.scenes) {
+      const sc = MAP_SCENE_BY_ID[sid];
+      assert.ok(sc, `势力 ${region.name} 引用的场景不存在: ${sid}`);
+      assert.equal(sc.regionId, region.id, `场景 ${sid} 的 regionId 与所属势力 ${region.id} 不一致`);
+    }
+  }
+  for (const sc of MAP_SCENES) {
+    assert.ok(WORLD_REGION_BY_ID[sc.regionId], `场景 ${sc.id} 指向无效的 regionId: ${sc.regionId}`);
+  }
   assert.equal(ROMANCE_IDS.length, 7, '可攻略红颜应扩充至 7 位');
   assert.equal(Object.keys(COMBAT_ENCOUNTERS).length, 16, '讨妖悬赏关卡应扩充至 16 关');
-  assert.equal(ENDING_LIST.length, 15, '结局图鉴应包含 15 个结局（6 BE + 9 正式）');
+  assert.equal(ENDING_LIST.length, 17, '结局图鉴应包含 17 个结局（6 BE + 11 正式）');
   assert.equal(
     ENDING_LIST.filter((e) => e.kind === 'be').length,
     6,
     '搞笑 BE 结局应为 6 个',
   );
+  assert.equal(
+    ENDING_LIST.filter((e) => e.kind !== 'be').length,
+    11,
+    '正式结局应为 11 个',
+  );
   assert.equal(Object.keys(VIDEO_CUTSCENES).length, 4, '精选视频过场 CG 槽位应为 4 个');
   assert.ok(TEN_DAY_LETTERS.length >= 7, '结旬奇遇飞书应不少于 7 封');
+
+  // 扩展系统与 21 个女主三段羁绊支线校验
+  const threeStageBonds = STORY_EVENTS.filter((e) => /^bond_[a-z]+_0[123]$/.test(e.id));
+  assert.equal(threeStageBonds.length, 21, '7 位红颜三段个人羁绊支线应为 21 个');
+  assert.equal(PET_DEFS.length, 5, '灵宠仙苑应包含 5 只灵宠');
+  assert.equal(SECRET_REALM_CHEST_PUZZLES.length, 5, '星渊秘境封印宝箱谜题应为 5 个');
+  assert.equal(DESTINY_PERKS.length, 15, '渡劫先天本命词条应为 15 个');
+  assert.equal(ARTIFACT_CORES.length, 4, '本命法宝妖兽核心应为 4 枚');
+  assert.equal(CAVE_FACILITIES.length, 3, '洞府基建应为 3 项');
+  assert.equal(SECT_RANKS.length, 5, '宗门晋升阶位应为 5 阶');
+  assert.equal(TOURNAMENT_ROUNDS.length, 3, '九霄天骄大比应为 3 轮');
+  assert.equal(AUCTION_LOTS.length, 4, '珍宝阁拍卖行拍品应为 4 件');
+  assert.equal(JIANGHU_NEWS_POOL.length, 8, '九霄玉简热搜榜应为 8 条');
+  assert.equal(REGION_RANDOM_ENCOUNTERS.length, 6, '跨宗门随机奇遇应为 6 个');
+
+  // 第 11 步（index 10）应为 7 位红颜配置专属誓约剧情
+  const oathStep = MAIN_QUEST_STEPS[10];
+  assert.ok(oathStep?.customOathBeatsByChar, '第 11 幕应配置 customOathBeatsByChar');
+  for (const rid of ROMANCE_IDS) {
+    assert.ok(
+      (oathStep.customOathBeatsByChar?.[rid]?.length ?? 0) >= 1,
+      `第 11 幕缺少红颜 ${rid} 的专属誓约剧情`,
+    );
+  }
 
   MAIN_QUEST_STEPS.forEach((step, idx) => {
     assert.equal(step.index, idx, `主线第 ${idx + 1} 步 index 不连续`);
@@ -164,6 +216,17 @@ runTest('12 步主线配置与场景/7红颜/16妖兽/15结局/4视频CG交叉�
         COMBAT_ENCOUNTERS[step.targetEncounterId],
         `主线 ${step.title} 指向的战斗关卡不存在: ${step.targetEncounterId}`,
       );
+      const targetScene = MAP_SCENE_BY_ID[step.targetScene];
+      assert.equal(
+        targetScene.regionId,
+        'outer_wilds',
+        `主线讨妖步骤 ${step.title} 应指向九霄外域险地而非宗门演武场`,
+      );
+      assert.equal(
+        targetScene.wildEncounterId,
+        step.targetEncounterId,
+        `外域险地 ${targetScene.id} 绑定的妖兽与主线 ${step.title} 不一致`,
+      );
     }
 
     if (step.rewards.itemId) {
@@ -175,17 +238,24 @@ runTest('12 步主线配置与场景/7红颜/16妖兽/15结局/4视频CG交叉�
   });
 });
 
-// 2. 既有 32 张美术与动图文件落盘完整性测试（新增待生图素材单独统计不阻塞构建）
-runTest('全部既有 32 个核心高清美术与动图文件均实际存在', () => {
+// 2. 全量美术与扩展素材文件落盘完整性测试
+runTest('全部核心高清美术、世界舆图、扩展场景与灵宠资源均实际存在', () => {
   const assetsDir = path.resolve(process.cwd(), 'public/assets/games/wendao-hongchen');
   const requiredFiles = new Set<string>([
     'cover.webp',
+    'map_jiuxiao_world.webp',
     'bg_battle_arena.webp',
+    'bg_immortal_cave.webp',
+    'bg_tribulation_peak.webp',
+    'bg_secret_realm_ruin.webp',
     'boss_star_dragon.webp',
     'monster_nine_tail_fox.webp',
     'monster_abyss_beast.webp',
   ]);
 
+  for (const pet of PET_DEFS) {
+    requiredFiles.add(path.basename(pet.imageUrl));
+  }
   for (const scene of MAP_SCENES) {
     requiredFiles.add(path.basename(scene.bgUrl));
   }
@@ -215,7 +285,7 @@ runTest('全部既有 32 个核心高清美术与动图文件均实际存在', (
     assert.ok(stat.size > 10_000, `美术文件异常过小 (${stat.size}B): ${file}`);
     verifiedCount += 1;
   }
-  console.log(`   ↳ 已校验 ${verifiedCount} 个既有核心美术/动图文件均完整存在（待生图预留 ${pendingCount} 项）`);
+  console.log(`   ↳ 已校验 ${verifiedCount} 个高清美术/灵宠/场景资源均完整落盘（待补动图 ${pendingCount} 项）`);
 });
 
 // 3. 端到端 12 步主线全流程可通关回归测试（模拟玩家从第 1 步一路打到第 12 步屠龙通关）
@@ -300,9 +370,22 @@ runTest('端到端全流程模拟：从穿越序章一路打通全部 12 步主�
   assert.equal(save.worldFlags.main_story_cleared, true);
 });
 
-// 4. 阴阳师式战斗引擎（自动出招）不卡死验证：新手关 & 新增Boss & 终极真龙关均可正常分出胜负
-runTest('战斗引擎自动对战可正常结算无死循环（新手妖狼关 + 新增红颜助战 + 终极真龙关）', () => {
+// 4. 阴阳师式战斗引擎（含本命词条、法宝核心、出战灵宠加成）不卡死验证
+runTest('战斗引擎（含词条/法宝/灵宠）自动对战可正常结算无死循环', () => {
   const lowSave = makeTestSave();
+  lowSave.player.destinyPerks = ['perk_heart_seal', 'perk_ten_li_sword'];
+  lowSave.natalArtifact = {
+    name: '灵犀折叠玉简',
+    forgeLevel: 2,
+    firmwareLevel: 2,
+    equippedCores: ['core_wolf'],
+    unlockedCores: ['core_wolf'],
+  };
+  lowSave.pets = {
+    pet_fox: { id: 'pet_fox', unlocked: true, intimacy: 50, evolutionStage: 2 },
+  };
+  lowSave.activePetId = 'pet_fox';
+
   let battle = createCombatBattle(lowSave, COMBAT_ENCOUNTERS.cliff_wolf, [
     'murong_fei',
     'su_wanxing',
@@ -322,7 +405,7 @@ runTest('战斗引擎自动对战可正常结算无死循环（新手妖狼关 +
     }
     guard++;
   }
-  assert.equal(battle.status, 'victory', '新手关带新红颜慕容绯与苏晚星自动斗法应当稳定获胜');
+  assert.equal(battle.status, 'victory', '新手关带新红颜与灵宠词条自动斗法应当稳定获胜');
 
   const highSave = makeTestSave();
   highSave.player.realmIndex = 3;

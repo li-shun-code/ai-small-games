@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import {
   ArrowLeft,
-  ArrowRight,
   Backpack,
   Coins,
   Cpu,
   GitBranch,
+  Home,
   ImagePlus,
+  Map,
   Music,
+  PawPrint,
   Save,
   Settings,
   Sparkles,
@@ -20,7 +22,8 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { sfx } from '@/core/sfx';
 import { useLLMStore } from '@/platform/store/useLLMStore';
-import { MAIN_QUEST_STEPS, MAP_SCENE_BY_ID } from '../data/mainQuests';
+import { SECT_RANKS } from '../data/expansions';
+import { MAIN_QUEST_STEPS, MAP_SCENE_BY_ID, WORLD_REGION_BY_ID } from '../data/mainQuests';
 import { getRealmDisplay, PHASE_LABELS } from '../data/world';
 import { useXiuxianStore } from '../store/useXiuxianStore';
 
@@ -34,8 +37,11 @@ interface Props {
 export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio, onOpenStoryFlow }: Props) {
   const navigate = useNavigate();
   const save = useXiuxianStore((s) => s.save);
+  const openWorldMap = useXiuxianStore((s) => s.openWorldMap);
   const triggerBreakthrough = useXiuxianStore((s) => s.triggerBreakthrough);
   const jumpToCurrentQuestTarget = useXiuxianStore((s) => s.jumpToCurrentQuestTarget);
+  const setCaveOpen = useXiuxianStore((s) => s.setCaveOpen);
+  const setPetPalaceOpen = useXiuxianStore((s) => s.setPetPalaceOpen);
   const { setDialogOpen, isConfigured } = useLLMStore();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -46,22 +52,29 @@ export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio, onOpenSto
   const { player } = save;
   const cultPct = Math.min(100, Math.round((player.cultivation / player.maxCultivation) * 100));
   const canBreakthrough = player.cultivation >= player.maxCultivation;
+  const sectRankDef = SECT_RANKS[player.sectRank ?? 0] ?? SECT_RANKS[0];
 
   const q = save.quest ?? { currentIndex: 0, stage: 'intro' as const };
   const currentQuest = MAIN_QUEST_STEPS[q.currentIndex];
 
+  const formatLoc = (sceneId: keyof typeof MAP_SCENE_BY_ID) => {
+    const sc = MAP_SCENE_BY_ID[sceneId];
+    const reg = WORLD_REGION_BY_ID[sc.regionId];
+    return `${reg.name} · ${sc.name}`;
+  };
+
   const questBadgeText = !currentQuest
-    ? '全主线已通关 · 自由修仙'
+    ? '全主线已通关 · 游历九霄'
     : q.stage === 'intro'
-      ? `主线 ${q.currentIndex + 1}/12 · 前往【${MAP_SCENE_BY_ID[currentQuest.introScene].name}】触发剧情`
+      ? `主线 ${q.currentIndex + 1}/12 · 赴【${formatLoc(currentQuest.introScene)}】触发剧情`
       : q.stage === 'turnin'
-        ? `主线达成！前往【${MAP_SCENE_BY_ID[currentQuest.turnInScene].name}】交任务`
+        ? `主线达成！赴【${formatLoc(currentQuest.turnInScene)}】交任务`
         : `主线 ${q.currentIndex + 1}/12 · ${currentQuest.objectiveSummary}`;
 
   return (
     <header className="relative z-30 border-b border-amber-400/20 bg-[#080d18]/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5">
-        {/* 左侧：极简修仙核心属性（境界/修为/灵石/本旬精力） */}
+        {/* 左侧：极简修仙核心属性（境界/宗门阶位/修为/灵石/本旬精力） */}
         <div className="flex items-center gap-2.5">
           <Button
             variant="ghost"
@@ -76,13 +89,21 @@ export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio, onOpenSto
           </Button>
 
           <div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-serif-cn text-sm font-bold text-amber-100 sm:text-base">
                 {player.name}
               </span>
               <span className="rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-200">
                 {getRealmDisplay(player.realmIndex, player.realmStage)}
               </span>
+              <span className="rounded border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-200">
+                {sectRankDef.title}
+              </span>
+              {(player.reincarnationCount ?? 0) > 0 && (
+                <span className="rounded border border-purple-400/40 bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-medium text-purple-200">
+                  第{(player.reincarnationCount ?? 0) + 1}世轮回
+                </span>
+              )}
               {canBreakthrough && (
                 <button
                   type="button"
@@ -114,7 +135,7 @@ export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio, onOpenSto
           </div>
         </div>
 
-        {/* 中央：常驻金色主线任务追踪条（点一下直接寻路过去！） */}
+        {/* 中央：常驻金色主线任务追踪条（点击打开世界舆图指引目标，不直接瞬移） */}
         <button
           type="button"
           onClick={jumpToCurrentQuestTarget}
@@ -128,14 +149,47 @@ export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio, onOpenSto
           <span className="truncate text-xs font-medium">{questBadgeText}</span>
           {currentQuest && (
             <span className="ml-1 flex shrink-0 items-center gap-0.5 rounded-full bg-amber-400/90 px-2 py-0.5 text-[10px] font-bold text-slate-950">
-              前往
-              <ArrowRight className="h-2.5 w-2.5" />
+              <Map className="h-2.5 w-2.5" />
+              舆图
             </span>
           )}
         </button>
 
-        {/* 右侧：极简按钮（故事线、红颜/纳戒、存档、折叠设置） */}
+        {/* 右侧：极简按钮（舆图、故事线、红颜/纳戒、存档、折叠设置） */}
         <div className="relative flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 border-amber-400/45 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25"
+            onClick={() => openWorldMap(null)}
+          >
+            <Map className="h-3.5 w-3.5 text-amber-300" />
+            <span>舆图</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 border-emerald-400/35 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/20"
+            onClick={() => {
+              sfx.click();
+              setCaveOpen(true);
+            }}
+          >
+            <Home className="h-3.5 w-3.5 text-emerald-300" />
+            <span className="hidden lg:inline">洞府法宝</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 border-rose-400/35 bg-rose-500/10 text-rose-100 hover:bg-rose-500/20"
+            onClick={() => {
+              sfx.click();
+              setPetPalaceOpen(true);
+            }}
+          >
+            <PawPrint className="h-3.5 w-3.5 text-rose-300" />
+            <span className="hidden lg:inline">灵宠阁</span>
+          </Button>
           <Button
             variant="outline"
             size="sm"

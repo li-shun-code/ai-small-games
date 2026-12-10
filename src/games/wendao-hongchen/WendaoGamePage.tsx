@@ -5,11 +5,15 @@ import { sfx } from '@/core/sfx';
 import { CHAPTERS } from './data/chapters';
 import { CHARACTER_DEFS } from './data/characters';
 import { getRealmDisplay } from './data/world';
+import { AuctionHouseModal } from './components/AuctionHouseModal';
+import { BreakthroughTribulationModal } from './components/BreakthroughTribulationModal';
+import { CaveAndArtifactModal } from './components/CaveAndArtifactModal';
 import { CeremonyOverlay, type CeremonyEvent } from './components/CeremonyOverlay';
 import { CharacterSetupModal } from './components/CharacterSetupModal';
 import { EndingOverlayModal } from './components/EndingOverlayModal';
 import { LeftCharacterPanel } from './components/LeftCharacterPanel';
 import { OnmyojiCombatModal } from './components/OnmyojiCombatModal';
+import { PetPalaceModal } from './components/PetPalaceModal';
 import { PortraitStudioDialog } from './components/PortraitStudioDialog';
 import { RightChatPanel } from './components/RightChatPanel';
 import { SaveLoadDialog } from './components/SaveLoadDialog';
@@ -19,6 +23,7 @@ import { SectWorldMap } from './components/SectWorldMap';
 import { ShuraEventModal } from './components/ShuraEventModal';
 import { StoryFlowDialog } from './components/StoryFlowDialog';
 import { TopStatusBar } from './components/TopStatusBar';
+import { TournamentModal } from './components/TournamentModal';
 import { VideoCutsceneOverlay } from './components/VideoCutsceneOverlay';
 import { usePortraitStore } from './store/usePortraitStore';
 import { useXiuxianStore } from './store/useXiuxianStore';
@@ -31,11 +36,36 @@ export default function WendaoGamePage() {
   const activeCutsceneId = useXiuxianStore((s) => s.activeCutsceneId);
   const activeShuraPair = useXiuxianStore((s) => s.activeShuraPair);
 
+  const tribulationOpen = useXiuxianStore((s) => s.tribulationOpen);
+  const petPalaceOpen = useXiuxianStore((s) => s.petPalaceOpen);
+  const caveOpen = useXiuxianStore((s) => s.caveOpen);
+  const tournamentOpen = useXiuxianStore((s) => s.tournamentOpen);
+  const auctionOpen = useXiuxianStore((s) => s.auctionOpen);
+  const activeRandomEncounter = useXiuxianStore((s) => s.activeRandomEncounter);
+
   const dismissLetter = useXiuxianStore((s) => s.dismissLetter);
   const dismissEnding = useXiuxianStore((s) => s.dismissEnding);
   const dismissCutscene = useXiuxianStore((s) => s.dismissCutscene);
   const resolveShuraEvent = useXiuxianStore((s) => s.resolveShuraEvent);
   const replayFromQuestNode = useXiuxianStore((s) => s.replayFromQuestNode);
+  const setPetPalaceOpen = useXiuxianStore((s) => s.setPetPalaceOpen);
+  const setCaveOpen = useXiuxianStore((s) => s.setCaveOpen);
+  const setTournamentOpen = useXiuxianStore((s) => s.setTournamentOpen);
+  const setAuctionOpen = useXiuxianStore((s) => s.setAuctionOpen);
+  const completeTribulationBreakthrough = useXiuxianStore((s) => s.completeTribulationBreakthrough);
+  const unlockPet = useXiuxianStore((s) => s.unlockPet);
+  const setActivePet = useXiuxianStore((s) => s.setActivePet);
+  const feedPet = useXiuxianStore((s) => s.feedPet);
+  const upgradeCaveFacility = useXiuxianStore((s) => s.upgradeCaveFacility);
+  const upgradeArtifact = useXiuxianStore((s) => s.upgradeArtifact);
+  const toggleArtifactCore = useXiuxianStore((s) => s.toggleArtifactCore);
+  const promoteSectRank = useXiuxianStore((s) => s.promoteSectRank);
+  const dualCultivate = useXiuxianStore((s) => s.dualCultivate);
+  const startTournamentRoundBattle = useXiuxianStore((s) => s.startTournamentRoundBattle);
+  const winAuctionLot = useXiuxianStore((s) => s.winAuctionLot);
+  const resolveAuctionAmbush = useXiuxianStore((s) => s.resolveAuctionAmbush);
+  const resolveRandomEncounter = useXiuxianStore((s) => s.resolveRandomEncounter);
+  const dismissRandomEncounter = useXiuxianStore((s) => s.dismissRandomEncounter);
   const toast = useXiuxianStore((s) => s.toast);
   const loadCustomPortraits = usePortraitStore((s) => s.loadCustomPortraits);
 
@@ -116,7 +146,10 @@ export default function WendaoGamePage() {
   return (
     <div className="theme-xianxia relative flex min-h-screen flex-col overflow-hidden bg-background text-foreground">
       {/* 全屏动态仙侠实景画布 */}
-      <SceneCanvasBackdrop location={activeSceneId ? save.story.location : '太素星台'} />
+      <SceneCanvasBackdrop
+        location={activeSceneId ? save.story.location : '太素星台'}
+        sceneId={activeSceneId}
+      />
 
       <TopStatusBar
         onOpenSave={() => setSaveDialogOpen(true)}
@@ -276,6 +309,101 @@ export default function WendaoGamePage() {
           replayFromQuestNode(idx, 'rewind');
         }}
       />
+
+      {/* 扩展玩法弹窗：三步渡劫、灵宠仙苑、洞府法宝、九霄大比、珍宝阁拍卖行 */}
+      <BreakthroughTribulationModal
+        open={tribulationOpen}
+        nextRealmIndex={save.player.realmIndex + 1}
+        nextRealmLabel={getRealmDisplay(save.player.realmIndex + 1, 0)}
+        characters={save.characters}
+        ownedPerkIds={save.player.destinyPerks ?? []}
+        onComplete={completeTribulationBreakthrough}
+      />
+      <PetPalaceModal
+        open={petPalaceOpen}
+        pets={save.pets ?? {}}
+        activePetId={save.activePetId}
+        spiritStones={save.player.spiritStones}
+        onClose={() => setPetPalaceOpen(false)}
+        onUnlockPet={unlockPet}
+        onSetActivePet={setActivePet}
+        onFeedPet={feedPet}
+      />
+      <CaveAndArtifactModal
+        open={caveOpen}
+        save={save}
+        onClose={() => setCaveOpen(false)}
+        onUpgradeCave={upgradeCaveFacility}
+        onUpgradeArtifact={upgradeArtifact}
+        onToggleCore={toggleArtifactCore}
+        onPromoteSectRank={promoteSectRank}
+        onDualCultivate={dualCultivate}
+      />
+      <TournamentModal
+        open={tournamentOpen}
+        spiritStones={save.player.spiritStones}
+        round1Won={Boolean(save.worldFlags.tournament_round_1_won)}
+        round2Won={Boolean(save.worldFlags.tournament_round_2_won)}
+        championWon={Boolean(save.worldFlags.won_jiuxiao_tournament)}
+        onClose={() => setTournamentOpen(false)}
+        onStartRoundBattle={startTournamentRoundBattle}
+      />
+      <AuctionHouseModal
+        open={auctionOpen}
+        spiritStones={save.player.spiritStones}
+        xieRelation={save.characters.xie_fuguang?.relation ?? 0}
+        cunningScore={save.player.alignment.cunning}
+        hasArchitectOrPartyPerk={Boolean(
+          save.player.destinyPerks?.some((p) => p === 'perk_architect' || p === 'perk_party_a'),
+        )}
+        onClose={() => setAuctionOpen(false)}
+        onWinLot={winAuctionLot}
+        onResolveAmbush={resolveAuctionAmbush}
+      />
+
+      {/* 跨宗门御剑随机奇遇弹窗 */}
+      {activeRandomEncounter && (
+        <div
+          onClick={dismissRandomEncounter}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl border border-amber-400/50 bg-[#0b1022]/98 p-5 shadow-[0_0_45px_rgba(251,191,36,0.28)]"
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2.5">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-amber-300" />
+                <h3 className="font-serif-cn text-lg font-bold text-amber-100">
+                  御剑奇遇 · {activeRandomEncounter.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={dismissRandomEncounter}
+                className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="rounded-xl border border-white/10 bg-white/5 p-3.5 text-sm leading-relaxed text-amber-50/95">
+              {activeRandomEncounter.desc}
+            </p>
+            <div className="mt-4 space-y-2">
+              {activeRandomEncounter.choices.map((ch, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => resolveRandomEncounter(idx)}
+                  className="w-full rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-2.5 text-left text-xs font-medium text-amber-100 transition hover:border-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                >
+                  {ch.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
