@@ -7,6 +7,7 @@ import { CHARACTER_DEFS } from './data/characters';
 import { getRealmDisplay } from './data/world';
 import { CeremonyOverlay, type CeremonyEvent } from './components/CeremonyOverlay';
 import { CharacterSetupModal } from './components/CharacterSetupModal';
+import { EndingOverlayModal } from './components/EndingOverlayModal';
 import { LeftCharacterPanel } from './components/LeftCharacterPanel';
 import { OnmyojiCombatModal } from './components/OnmyojiCombatModal';
 import { PortraitStudioDialog } from './components/PortraitStudioDialog';
@@ -15,8 +16,10 @@ import { SaveLoadDialog } from './components/SaveLoadDialog';
 import { SceneCanvasBackdrop } from './components/SceneCanvasBackdrop';
 import { SceneInteractiveStage } from './components/SceneInteractiveStage';
 import { SectWorldMap } from './components/SectWorldMap';
+import { ShuraEventModal } from './components/ShuraEventModal';
 import { StoryFlowDialog } from './components/StoryFlowDialog';
 import { TopStatusBar } from './components/TopStatusBar';
+import { VideoCutsceneOverlay } from './components/VideoCutsceneOverlay';
 import { usePortraitStore } from './store/usePortraitStore';
 import { useXiuxianStore } from './store/useXiuxianStore';
 
@@ -24,7 +27,15 @@ export default function WendaoGamePage() {
   const save = useXiuxianStore((s) => s.save);
   const activeSceneId = useXiuxianStore((s) => s.activeSceneId);
   const activeLetter = useXiuxianStore((s) => s.activeLetter);
+  const activeEndingId = useXiuxianStore((s) => s.activeEndingId);
+  const activeCutsceneId = useXiuxianStore((s) => s.activeCutsceneId);
+  const activeShuraPair = useXiuxianStore((s) => s.activeShuraPair);
+
   const dismissLetter = useXiuxianStore((s) => s.dismissLetter);
+  const dismissEnding = useXiuxianStore((s) => s.dismissEnding);
+  const dismissCutscene = useXiuxianStore((s) => s.dismissCutscene);
+  const resolveShuraEvent = useXiuxianStore((s) => s.resolveShuraEvent);
+  const replayFromQuestNode = useXiuxianStore((s) => s.replayFromQuestNode);
   const toast = useXiuxianStore((s) => s.toast);
   const loadCustomPortraits = usePortraitStore((s) => s.loadCustomPortraits);
 
@@ -145,7 +156,7 @@ export default function WendaoGamePage() {
             }}
           />
         ) : (
-          <SectWorldMap />
+          <SectWorldMap onOpenStoryFlow={() => setStoryFlowOpen(true)} />
         )}
       </main>
 
@@ -163,6 +174,9 @@ export default function WendaoGamePage() {
               <img
                 src={CHARACTER_DEFS[activeLetter.senderId].portraitUrl}
                 alt={CHARACTER_DEFS[activeLetter.senderId].name}
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                }}
                 className="h-14 w-14 rounded-full border-2 border-amber-300 object-cover object-top shadow-lg"
               />
               <div>
@@ -248,6 +262,20 @@ export default function WendaoGamePage() {
       <StoryFlowDialog open={storyFlowOpen} onOpenChange={setStoryFlowOpen} />
       <CeremonyOverlay ceremony={ceremony} onClose={() => setCeremony(null)} />
       <OnmyojiCombatModal />
+
+      {/* 新增：精选4个视频CG过场、爆笑BE/正式结局结算卡、道侣吃醋修罗场 */}
+      <VideoCutsceneOverlay cutsceneId={activeCutsceneId} onClose={dismissCutscene} />
+      <ShuraEventModal pair={activeShuraPair} onResolve={resolveShuraEvent} />
+      <EndingOverlayModal
+        endingId={activeEndingId}
+        onClose={dismissEnding}
+        onOpenStoryFlow={() => setStoryFlowOpen(true)}
+        onRetryCurrentNode={() => {
+          dismissEnding();
+          const idx = Math.min(save.quest?.currentIndex ?? 0, 11);
+          replayFromQuestNode(idx, 'rewind');
+        }}
+      />
     </div>
   );
 }

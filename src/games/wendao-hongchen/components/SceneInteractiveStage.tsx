@@ -23,7 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { sfx } from '@/core/sfx';
-import { CHARACTER_DEFS, CHARACTER_LIST } from '../data/characters';
+import { CHARACTER_DEFS, CHARACTER_LIST, ROMANCE_IDS } from '../data/characters';
 import { COMBAT_ENCOUNTER_LIST } from '../data/enemies';
 import { ITEM_CATALOG, ITEM_LIST } from '../data/items';
 import { MAIN_QUEST_STEPS, MAP_SCENE_BY_ID } from '../data/mainQuests';
@@ -31,23 +31,22 @@ import { CHARACTER_OUTFITS, resolveStoryOutfit, type OutfitId } from '../data/ou
 import { REALMS } from '../data/world';
 import { useXiuxianStore } from '../store/useXiuxianStore';
 import type { CharacterId } from '../types';
+import { AlchemyMiniGameModal } from './AlchemyMiniGameModal';
 import { CharacterPortrait } from './CharacterPortrait';
+import { DebateMiniGameModal } from './DebateMiniGameModal';
+import { SecretRealmModal } from './SecretRealmModal';
+import { SpiritScanModal } from './SpiritScanModal';
+import { StoneGamblingModal } from './StoneGamblingModal';
 
 interface Props {
   onOpenChat: () => void;
 }
 
 const SHOP_ITEMS = ITEM_LIST.filter((it) => it.price > 0);
-const HEROINE_ASSISTS: CharacterId[] = [
-  'shen_yanqiu',
-  'jiang_zhiwei',
-  'xie_fuguang',
-  'pei_shuying',
-  'yun_qingluo',
-];
+const HEROINE_ASSISTS: CharacterId[] = [...ROMANCE_IDS];
 
 /**
- * 极简电影级仙侠影游舞台（清爽无杂乱人名 + 多轮连贯剧场 + 永不断线主线大按钮）
+ * 极简电影级仙侠影游舞台（清爽无杂乱人名 + 多轮连贯剧场 + 5大不问凡尘式交互小玩法）
  */
 export function SceneInteractiveStage({ onOpenChat }: Props) {
   const save = useXiuxianStore((s) => s.save);
@@ -72,15 +71,33 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
   const abortStory = useXiuxianStore((s) => s.abortStory);
   const setSelectedChatChar = useXiuxianStore((s) => s.setSelectedChatChar);
   const startCombatEncounter = useXiuxianStore((s) => s.startCombatEncounter);
+  const pushToast = useXiuxianStore((s) => s.pushToast);
+
+  const resolveAlchemyMiniGame = useXiuxianStore((s) => s.resolveAlchemyMiniGame);
+  const resolveGamblingMiniGame = useXiuxianStore((s) => s.resolveGamblingMiniGame);
+  const resolveSpiritScan = useXiuxianStore((s) => s.resolveSpiritScan);
+  const resolveSecretRealm = useXiuxianStore((s) => s.resolveSecretRealm);
+  const resolveDebateMiniGame = useXiuxianStore((s) => s.resolveDebateMiniGame);
 
   const [shopOpen, setShopOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
   const [arenaOpen, setArenaOpen] = useState(false);
+  const [alchemyOpen, setAlchemyOpen] = useState(false);
+  const [gambleOpen, setGambleOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [realmOpen, setRealmOpen] = useState(false);
+  const [debateOpen, setDebateOpen] = useState(false);
+
   const [charMenuOpen, setCharMenuOpen] = useState(false);
   const [freeActionsOpen, setFreeActionsOpen] = useState(false);
   const [aiInput, setAiInput] = useState('');
-  const [selectedAssists, setSelectedAssists] = useState<CharacterId[]>(['shen_yanqiu', 'jiang_zhiwei']);
-  const [manualOutfits, setManualOutfits] = useState<Partial<Record<string, OutfitId | 'auto'>>>({});
+  const [selectedAssists, setSelectedAssists] = useState<CharacterId[]>([
+    'shen_yanqiu',
+    'jiang_zhiwei',
+  ]);
+  const [manualOutfits, setManualOutfits] = useState<Partial<Record<string, OutfitId | 'auto'>>>(
+    {},
+  );
 
   if (!save || !activeSceneId) return null;
 
@@ -155,6 +172,15 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
     });
   };
 
+  const requireAp = () => {
+    if (save.player.ap <= 0) {
+      sfx.defeat();
+      pushToast('本旬精力已用完！返回大地图点【结旬休整】回满精力并领红颜奇遇飞书！', 'rose');
+      return false;
+    }
+    return true;
+  };
+
   const handleActionClick = (actionId: (typeof scene.actions)[number]['id']) => {
     if (actionId === 'open_shop') {
       sfx.click();
@@ -164,6 +190,35 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
     if (actionId === 'open_arena') {
       sfx.click();
       setArenaOpen(true);
+      return;
+    }
+    if (actionId === 'open_gamble') {
+      sfx.click();
+      setGambleOpen(true);
+      return;
+    }
+    if (actionId === 'refine_pill') {
+      if (!requireAp()) return;
+      sfx.click();
+      setAlchemyOpen(true);
+      return;
+    }
+    if (actionId === 'investigate_market') {
+      if (!requireAp()) return;
+      sfx.click();
+      setDebateOpen(true);
+      return;
+    }
+    if (actionId === 'open_scan') {
+      if (!requireAp()) return;
+      sfx.click();
+      setScanOpen(true);
+      return;
+    }
+    if (actionId === 'open_secret_realm') {
+      if (!requireAp()) return;
+      sfx.click();
+      setRealmOpen(true);
       return;
     }
     performSceneAction(actionId, activeCharId);
@@ -205,7 +260,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
 
   return (
     <div className="relative z-10 flex flex-1 flex-col justify-between px-3 pb-4 pt-3 sm:px-6 lg:px-10">
-      {/* 极简顶部：只留左上「返回地图+地名」与右上「单个互动菜单按钮」，彻底告别杂乱人名条 */}
+      {/* 极简顶部：只留左上「返回地图+地名」与右上「单个互动菜单按钮」 */}
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Button
@@ -237,12 +292,13 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
             <span className="text-[11px] text-amber-300">{activeCharRt.relation}</span>
           </Button>
 
-          {/* 点击才展开的干净人物互动/换装/赠礼/同场景人物切换面板 */}
           {charMenuOpen && (
             <div className="absolute right-0 top-10 z-50 w-64 space-y-3 rounded-2xl border border-amber-400/35 bg-[#0b101e]/96 p-3.5 shadow-2xl backdrop-blur-xl">
               <div className="flex items-center justify-between border-b border-white/10 pb-2">
                 <div>
-                  <p className="font-serif-cn text-sm font-bold text-amber-100">{activeCharDef.name}</p>
+                  <p className="font-serif-cn text-sm font-bold text-amber-100">
+                    {activeCharDef.name}
+                  </p>
                   <p className="text-[11px] text-slate-400">{activeCharDef.title}</p>
                 </div>
                 <Badge variant={activeCharRt.daoCompanion ? 'default' : 'secondary'}>
@@ -284,9 +340,13 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                   <div className="flex flex-wrap gap-1">
                     <button
                       type="button"
-                      onClick={() => setManualOutfits((m) => ({ ...m, [activeCharDef.id]: 'auto' }))}
+                      onClick={() =>
+                        setManualOutfits((m) => ({ ...m, [activeCharDef.id]: 'auto' }))
+                      }
                       className={`rounded-md px-2 py-0.5 text-[11px] cursor-pointer ${
-                        manualChoice === 'auto' ? 'bg-amber-400 font-bold text-slate-950' : 'bg-white/10 text-slate-200'
+                        manualChoice === 'auto'
+                          ? 'bg-amber-400 font-bold text-slate-950'
+                          : 'bg-white/10 text-slate-200'
                       }`}
                     >
                       随剧情
@@ -295,9 +355,13 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                       <button
                         key={o.id}
                         type="button"
-                        onClick={() => setManualOutfits((m) => ({ ...m, [activeCharDef.id]: o.id }))}
+                        onClick={() =>
+                          setManualOutfits((m) => ({ ...m, [activeCharDef.id]: o.id }))
+                        }
                         className={`rounded-md px-2 py-0.5 text-[11px] cursor-pointer ${
-                          manualChoice === o.id ? 'bg-amber-400 font-bold text-slate-950' : 'bg-white/10 text-slate-200'
+                          manualChoice === o.id
+                            ? 'bg-amber-400 font-bold text-slate-950'
+                            : 'bg-white/10 text-slate-200'
                         }`}
                       >
                         {o.label}
@@ -341,7 +405,6 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
 
       {/* 底部电影级 Galgame 对话与引导操作区 */}
       <div className="relative z-20 mx-auto w-full max-w-4xl space-y-2.5">
-        {/* 对话主框（剧场模式点击文本框直接下一句） */}
         <div
           onClick={() => {
             if (isPlayingBeats && !isAtIntroChoiceStep) {
@@ -353,7 +416,6 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
           }`}
         >
           <div className="flex items-start gap-3.5 sm:gap-4">
-            {/* 仅在有人物在场且非旁白/内心独白时，显示贴合剧情情绪的小巧静态头像 */}
             {shouldShowPortrait && (
               <CharacterPortrait
                 character={activeCharDef}
@@ -411,7 +473,6 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
             </div>
           </div>
 
-          {/* 剧场继续按钮 */}
           {isPlayingBeats && !isAtIntroChoiceStep && (
             <div className="mt-3 flex justify-end">
               <Button
@@ -442,7 +503,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-amber-300/60 bg-amber-500/20 font-serif-cn text-xs font-bold text-amber-200 transition-colors group-hover:bg-amber-400 group-hover:text-slate-950">
                   {['壹', '贰', '叁'][idx] ?? idx + 1}
                 </span>
-                <span className="font-serif-cn text-sm leading-relaxed text-amber-50">{opt.label}</span>
+                <span className="font-serif-cn text-sm leading-relaxed text-amber-50">
+                  {opt.label}
+                </span>
               </button>
             ))}
           </div>
@@ -477,14 +540,18 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                 }}
                 className="gap-1.5 border-amber-400/35 bg-black/65 text-amber-100 backdrop-blur-md hover:bg-amber-500/15"
               >
-                <span>自由活动</span>
-                {freeActionsOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+                <span>本场景玩法</span>
+                {freeActionsOpen ? (
+                  <ChevronDown className="h-4 w-4" />
+                ) : (
+                  <ChevronUp className="h-4 w-4" />
+                )}
               </Button>
             </div>
 
             {freeActionsOpen && (
               <div className="space-y-2 rounded-2xl border border-amber-400/25 bg-[#0b101e]/92 p-3 backdrop-blur-xl">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   {scene.actions.map((act) => (
                     <button
                       key={act.id}
@@ -493,7 +560,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                       className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-left transition hover:border-amber-300 hover:bg-amber-500/15 cursor-pointer"
                     >
                       <div>
-                        <p className="font-serif-cn text-xs font-bold text-amber-100">{act.label}</p>
+                        <p className="font-serif-cn text-xs font-bold text-amber-100">
+                          {act.label}
+                        </p>
                         <p className="mt-0.5 text-[10px] text-slate-400">{act.desc}</p>
                       </div>
                       <span className="shrink-0 rounded-full bg-sky-950/70 px-1.5 py-0.5 text-[10px] text-sky-200">
@@ -548,6 +617,50 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         ) : null}
       </div>
 
+      {/* 5 大《不问凡尘》式高互动小玩法弹窗 */}
+      <AlchemyMiniGameModal
+        open={alchemyOpen}
+        onClose={() => setAlchemyOpen(false)}
+        onFinish={(res) => {
+          setAlchemyOpen(false);
+          resolveAlchemyMiniGame(res);
+        }}
+      />
+      <StoneGamblingModal
+        open={gambleOpen}
+        spiritStones={save.player.spiritStones}
+        onClose={() => setGambleOpen(false)}
+        onFinish={(res) => {
+          setGambleOpen(false);
+          resolveGamblingMiniGame(res);
+        }}
+      />
+      <SpiritScanModal
+        open={scanOpen}
+        onClose={() => setScanOpen(false)}
+        onFinish={(res) => {
+          setScanOpen(false);
+          resolveSpiritScan(res);
+        }}
+      />
+      <SecretRealmModal
+        open={realmOpen}
+        playerRealmIndex={save.player.realmIndex}
+        onClose={() => setRealmOpen(false)}
+        onFinish={(res) => {
+          setRealmOpen(false);
+          resolveSecretRealm(res);
+        }}
+      />
+      <DebateMiniGameModal
+        open={debateOpen}
+        onClose={() => setDebateOpen(false)}
+        onFinish={(res) => {
+          setDebateOpen(false);
+          resolveDebateMiniGame(res);
+        }}
+      />
+
       {/* 云崖夜市坊市弹窗 */}
       {shopOpen && (
         <div
@@ -592,7 +705,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                   >
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className="font-serif-cn text-sm font-bold text-amber-100">{item.name}</span>
+                        <span className="font-serif-cn text-sm font-bold text-amber-100">
+                          {item.name}
+                        </span>
                         <Badge variant="secondary" className="text-[10px]">
                           赠礼 +{item.giftValue}
                         </Badge>
@@ -685,7 +800,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         </div>
       )}
 
-      {/* 演武场：1秒战前编队 + 阶梯式讨妖悬赏挑关弹窗 */}
+      {/* 演武场：7位红颜自由编队 + 15大阶梯式讨妖悬赏 */}
       {arenaOpen && (
         <div
           onClick={() => setArenaOpen(false)}
@@ -699,7 +814,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
               <div className="flex items-center gap-2">
                 <Swords className="h-5 w-5 text-amber-300" />
                 <h3 className="font-serif-cn text-lg font-bold text-amber-200">
-                  演武场 · 自由编队与讨妖悬赏
+                  演武场 · 自由编队与 16 大讨妖悬赏
                 </h3>
               </div>
               <button
@@ -735,6 +850,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                       <img
                         src={def.portraitUrl}
                         alt={def.name}
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display = 'none';
+                        }}
                         className="h-6 w-6 rounded-full object-cover object-top"
                       />
                       <span>{def.name}</span>
@@ -760,7 +878,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                       setArenaOpen(false);
                       startCombatEncounter(
                         enc.id,
-                        selectedAssists.length ? selectedAssists : CHARACTER_LIST.slice(0, 2).map((c) => c.id),
+                        selectedAssists.length
+                          ? selectedAssists
+                          : CHARACTER_LIST.slice(0, 2).map((c) => c.id),
                       );
                     }}
                     className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition cursor-pointer ${
@@ -783,7 +903,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-slate-300/80">{enc.subtitle}</p>
+                      <p className="mt-1 line-clamp-2 text-[11px] text-slate-300/80">
+                        {enc.subtitle}
+                      </p>
                     </div>
 
                     <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[10px]">

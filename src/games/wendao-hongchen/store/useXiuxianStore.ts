@@ -9,7 +9,9 @@ import {
   putSaveSlot,
   type SaveSlotRecord,
 } from '@/core/storage';
-import { CHARACTER_DEFS, CHARACTER_LIST } from '../data/characters';
+import { CHARACTER_DEFS, CHARACTER_LIST, ROMANCE_IDS } from '../data/characters';
+import type { CutsceneId } from '../data/cutscenes';
+import { ENDING_CATALOG } from '../data/endings';
 import { COMBAT_ENCOUNTERS } from '../data/enemies';
 import { ITEM_CATALOG } from '../data/items';
 import {
@@ -20,6 +22,11 @@ import {
   type DialogueBeat,
   type TenDayLetterDef,
 } from '../data/mainQuests';
+import type { AlchemyResult } from '../components/AlchemyMiniGameModal';
+import type { DebateResult } from '../components/DebateMiniGameModal';
+import type { SecretRealmResult } from '../components/SecretRealmModal';
+import type { SpiritScanResult } from '../components/SpiritScanModal';
+import type { GamblingResult } from '../components/StoneGamblingModal';
 import {
   getRealmDisplay,
   getStageMaxCultivation,
@@ -38,7 +45,6 @@ import {
   attemptBreakthrough,
   clamp,
   evaluateChapterProgress,
-  evaluateEnding,
   generateOfflineStoryFallback,
   grantInventoryItem,
   pickNextStoryEvent,
@@ -87,8 +93,31 @@ export type StoryBeatMode = 'none' | 'intro' | 'reply' | 'turnin';
 
 function normalizeSave(raw: XiuxianSaveState): XiuxianSaveState {
   const q = raw.quest ?? { currentIndex: 0, stage: 'intro' as const };
+  const mergedChars = { ...raw.characters };
+  for (const def of CHARACTER_LIST) {
+    if (!mergedChars[def.id]) {
+      mergedChars[def.id] = {
+        id: def.id,
+        relation: def.initialRelation,
+        mood: 'neutral',
+        daoCompanion: false,
+        unlockedEvents: [],
+        impressionSummary: '刚从异界穿越来的奇人，说话句句带梗但莫名靠谱。',
+        lastGiftTurn: -5,
+        chatHistory: [
+          {
+            id: `welcome_${def.id}`,
+            role: 'system',
+            content: `折叠屏传音玉简已添加【${def.name}】为好友，随时可传音飙戏或赠礼。`,
+            timestamp: Date.now(),
+          },
+        ],
+      };
+    }
+  }
   return {
     ...raw,
+    characters: mergedChars,
     player: {
       ...raw.player,
       ap: typeof raw.player.ap === 'number' ? raw.player.ap : 3,
@@ -98,8 +127,27 @@ function normalizeSave(raw: XiuxianSaveState): XiuxianSaveState {
       ...q,
       highestIndex: Math.max(q.highestIndex ?? 0, q.currentIndex),
       pickedChoices: q.pickedChoices ?? {},
+      unlockedBranches: q.unlockedBranches ?? {},
+      unlockedEndings: q.unlockedEndings ?? [],
+      cyclesRemaining: typeof q.cyclesRemaining === 'number' ? q.cyclesRemaining : 12,
     },
   };
+}
+
+function addUnlockedEnding(list: string[] | undefined, endingId: string): string[] {
+  const prev = list ?? [];
+  return prev.includes(endingId) ? prev : [...prev, endingId];
+}
+
+function checkShuraTrigger(save: XiuxianSaveState): [CharacterId, CharacterId] | null {
+  if (save.worldFlags.shura_triggered) return null;
+  const highHeroines = ROMANCE_IDS.filter((id) => (save.characters[id]?.relation ?? 0) >= 35).sort(
+    (a, b) => (save.characters[b]?.relation ?? 0) - (save.characters[a]?.relation ?? 0),
+  );
+  if (highHeroines.length >= 2) {
+    return [highHeroines[0], highHeroines[1]];
+  }
+  return null;
 }
 
 // 每一幕主线在回溯重玩时需要清理的节点专属标志，确保可以完整重新过剧情而不卡关
@@ -199,6 +247,11 @@ function createInitialSave(name: string, origin: OriginId, spiritRoot: SpiritRoo
     quest: {
       currentIndex: 0,
       stage: 'intro',
+      highestIndex: 0,
+      pickedChoices: {},
+      unlockedBranches: {},
+      unlockedEndings: [],
+      cyclesRemaining: 12,
     },
     story: {
       chapter: 1,
@@ -259,6 +312,9 @@ interface XiuxianStore {
   activeSceneId: SceneId | null;
   stageDialogue: StageDialogueBanner | null;
   activeLetter: TenDayLetterDef | null;
+  activeEndingId: string | null;
+  activeCutsceneId: CutsceneId | null;
+  activeShuraPair: [CharacterId, CharacterId] | null;
 
   // 多轮连贯剧场对话队列
   storyBeatQueue: DialogueBeat[];
@@ -282,6 +338,16 @@ interface XiuxianStore {
 
   pushToast: (text: string, tone?: ToastBanner['tone']) => void;
   dismissLetter: () => void;
+  dismissEnding: () => void;
+  dismissCutscene: () => void;
+  playCutscene: (id: CutsceneId) => void;
+  unlockEnding: (endingId: string, showOverlay?: boolean) => void;
+  resolveShuraEvent: (choice: 'left' | 'right' | 'both') => void;
+  resolveAlchemyMiniGame: (res: AlchemyResult) => void;
+  resolveGamblingMiniGame: (res: GamblingResult) => void;
+  resolveSpiritScan: (res: SpiritScanResult) => void;
+  resolveSecretRealm: (res: SecretRealmResult) => void;
+  resolveDebateMiniGame: (res: DebateResult) => void;
   enterScene: (sceneId: SceneId, focusCharId?: CharacterId) => void;
   returnToMap: () => void;
   jumpToCurrentQuestTarget: () => void;
@@ -327,6 +393,9 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
   activeSceneId: null,
   stageDialogue: null,
   activeLetter: null,
+  activeEndingId: null,
+  activeCutsceneId: null,
+  activeShuraPair: null,
 
   storyBeatQueue: [],
   storyBeatIndex: 0,
@@ -596,6 +665,44 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       timestamp: Date.now(),
     };
 
+    const prevBranches = q.unlockedBranches?.[q.currentIndex] ?? [];
+    const nextBranches = prevBranches.includes(choiceIndex)
+      ? prevBranches
+      : [...prevBranches, choiceIndex];
+
+    // 若选择了触发爆笑 BE 的高危分支：点亮结局图鉴并弹出 BE 结算卡，同时保留本幕在 intro 阶段方便一键重选
+    if (option.endingId && ENDING_CATALOG[option.endingId]) {
+      sfx.defeat();
+      const beSave: XiuxianSaveState = {
+        ...cur,
+        meta: { ...cur.meta, turnCount: cur.meta.turnCount + 1, updatedAt: Date.now() },
+        quest: {
+          ...q,
+          highestIndex: Math.max(q.highestIndex ?? 0, q.currentIndex),
+          pickedChoices: { ...(q.pickedChoices ?? {}), [q.currentIndex]: choiceIndex },
+          unlockedBranches: { ...(q.unlockedBranches ?? {}), [q.currentIndex]: nextBranches },
+          unlockedEndings: addUnlockedEnding(q.unlockedEndings, option.endingId),
+        },
+        story: {
+          ...cur.story,
+          chapter: step.act,
+          activeCharacterId: speakerId,
+          logs: [...cur.story.logs, logEntry],
+        },
+      };
+      set({
+        save: beSave,
+        activeEndingId: option.endingId,
+        storyBeatQueue: option.replyBeats,
+        storyBeatIndex: 0,
+        storyBeatMode: 'reply',
+        replayQuestIndex: null,
+        stageDialogue: null,
+      });
+      get().saveToSlot('autosave');
+      return;
+    }
+
     let draft: XiuxianSaveState = {
       ...cur,
       meta: { ...cur.meta, turnCount: cur.meta.turnCount + 1, updatedAt: Date.now() },
@@ -607,6 +714,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         stage: 'active',
         highestIndex: Math.max(q.highestIndex ?? 0, q.currentIndex),
         pickedChoices: { ...(q.pickedChoices ?? {}), [q.currentIndex]: choiceIndex },
+        unlockedBranches: { ...(q.unlockedBranches ?? {}), [q.currentIndex]: nextBranches },
       },
       story: {
         ...cur.story,
@@ -680,6 +788,20 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const nextStep = MAIN_QUEST_STEPS[nextIndex];
     const firstTurnInBeat = step.turnInBeats[0];
 
+    let finalEndingId: string | undefined = cur.story.endingId;
+    if (isAllCleared) {
+      const topDao = [...ROMANCE_IDS]
+        .filter((id) => nextChars[id]?.daoCompanion)
+        .sort((a, b) => (nextChars[b]?.relation ?? 0) - (nextChars[a]?.relation ?? 0))[0];
+      if (topDao && ENDING_CATALOG[`he_${topDao}`]) {
+        finalEndingId = `he_${topDao}`;
+      } else if (nextPlayer.spiritStones >= 900) {
+        finalEndingId = 'he_tycoon';
+      } else {
+        finalEndingId = 'transmigrator_legend';
+      }
+    }
+
     const logEntry = {
       id: `qturnin_${Date.now()}`,
       turn: cur.meta.turnCount + 1,
@@ -707,6 +829,10 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         stage: isAllCleared ? 'completed' : 'intro',
         highestIndex: Math.max(q.highestIndex ?? 0, nextIndex),
         pickedChoices: q.pickedChoices ?? {},
+        unlockedEndings:
+          isAllCleared && finalEndingId
+            ? addUnlockedEnding(q.unlockedEndings, finalEndingId)
+            : q.unlockedEndings,
       },
       story: {
         ...cur.story,
@@ -714,7 +840,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         location: MAP_SCENE_BY_ID[step.turnInScene].locationLabel,
         activeCharacterId: firstTurnInBeat.speakerId,
         logs: [...cur.story.logs, logEntry],
-        endingId: isAllCleared ? evaluateEnding({ ...cur, worldFlags: nextFlags }) || 'transmigrator_legend' : cur.story.endingId,
+        endingId: finalEndingId,
       },
     };
 
@@ -726,6 +852,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       storyBeatMode: 'turnin',
       replayQuestIndex: null,
       stageDialogue: null,
+      activeEndingId: isAllCleared && finalEndingId ? finalEndingId : get().activeEndingId,
     });
 
     get().pushToast(
@@ -899,8 +1026,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         playerLine = '出席太素星台盛装夜宴，全场整活稳住星潮';
         content = `万盏星灯齐亮！沈砚秋与云清洛盛装出席，你一番既燃又搞笑的“跨年演说”直接点燃全场士气，稳稳压制住了蠢蠢欲动的星潮异象！`;
       } else {
-        const heroines: CharacterId[] = ['shen_yanqiu', 'jiang_zhiwei', 'xie_fuguang', 'pei_shuying', 'yun_qingluo'];
-        const topHeroine = heroines.sort(
+        const topHeroine = [...ROMANCE_IDS].sort(
           (a, b) => (nextChars[b]?.relation ?? 0) - (nextChars[a]?.relation ?? 0),
         )[0];
         nextChars[topHeroine] = {
@@ -976,12 +1102,16 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     };
 
     const { next, justCompletedObjective } = checkAndSyncQuest(draft);
+    const triggeredOathCutscene = actionId === 'banquet_oath' && (cur.quest?.currentIndex ?? 0) > 8;
+    const shuraPair = actionId === 'date_chat' ? checkShuraTrigger(next) : null;
 
     set({
       save: next,
       storyBeatQueue: [],
       storyBeatIndex: 0,
       storyBeatMode: 'none',
+      activeCutsceneId: triggeredOathCutscene ? 'dao_oath_snow' : get().activeCutsceneId,
+      activeShuraPair: shuraPair ?? get().activeShuraPair,
       stageDialogue: {
         speakerId,
         speakerName: CHARACTER_DEFS[speakerId].name,
@@ -1125,6 +1255,9 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       };
     }
 
+    const q = cur.quest ?? { currentIndex: 0, stage: 'intro' as const };
+    const nextCycles = Math.max(0, (q.cyclesRemaining ?? 12) - 1);
+
     const draft: XiuxianSaveState = {
       ...cur,
       meta: { ...cur.meta, turnCount: cur.meta.turnCount + 1, updatedAt: Date.now() },
@@ -1137,12 +1270,363 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       },
       characters: nextChars,
       inventory: nextInv,
+      quest: {
+        ...q,
+        cyclesRemaining: nextCycles,
+      },
     };
 
     const { next } = checkAndSyncQuest(draft);
+    const shuraPair = checkShuraTrigger(next);
     set({
       save: next,
       activeLetter: letter,
+      activeShuraPair: shuraPair ?? get().activeShuraPair,
+    });
+    get().saveToSlot('autosave');
+  },
+
+  dismissEnding: () => set({ activeEndingId: null }),
+  dismissCutscene: () => set({ activeCutsceneId: null }),
+  playCutscene: (id) => set({ activeCutsceneId: id }),
+
+  unlockEnding: (endingId, showOverlay = true) => {
+    const cur = get().save;
+    if (!cur || !ENDING_CATALOG[endingId]) return;
+    const q = cur.quest ?? { currentIndex: 0, stage: 'intro' as const };
+    const nextSave: XiuxianSaveState = {
+      ...cur,
+      quest: {
+        ...q,
+        unlockedEndings: addUnlockedEnding(q.unlockedEndings, endingId),
+      },
+    };
+    set({
+      save: nextSave,
+      activeEndingId: showOverlay ? endingId : get().activeEndingId,
+    });
+    get().saveToSlot('autosave');
+  },
+
+  resolveShuraEvent: (choice) => {
+    const cur = get().save;
+    const pair = get().activeShuraPair;
+    if (!cur || !pair) return;
+    const [leftId, rightId] = pair;
+    const nextChars = { ...cur.characters };
+    const nextFlags = { ...cur.worldFlags, shura_triggered: true };
+
+    if (choice === 'both') {
+      sfx.defeat();
+      const q = cur.quest ?? { currentIndex: 0, stage: 'intro' as const };
+      const nextSave: XiuxianSaveState = {
+        ...cur,
+        worldFlags: nextFlags,
+        quest: {
+          ...q,
+          unlockedEndings: addUnlockedEnding(q.unlockedEndings, 'be_shura_collapse'),
+        },
+      };
+      set({
+        save: nextSave,
+        activeShuraPair: null,
+        activeEndingId: 'be_shura_collapse',
+      });
+      get().saveToSlot('autosave');
+      return;
+    }
+
+    const winnerId = choice === 'left' ? leftId : rightId;
+    const loserId = choice === 'left' ? rightId : leftId;
+    nextChars[winnerId] = {
+      ...nextChars[winnerId],
+      relation: clamp((nextChars[winnerId]?.relation ?? 0) + 16, -100, 100),
+      mood: 'shy',
+    };
+    nextChars[loserId] = {
+      ...nextChars[loserId],
+      relation: clamp((nextChars[loserId]?.relation ?? 0) - 6, -100, 100),
+      mood: 'angry',
+    };
+
+    sfx.chimeReward();
+    const nextSave: XiuxianSaveState = {
+      ...cur,
+      characters: nextChars,
+      worldFlags: nextFlags,
+    };
+    set({ save: nextSave, activeShuraPair: null });
+    get().pushToast(
+      `${CHARACTER_DEFS[winnerId].name}好感 +16 · ${CHARACTER_DEFS[loserId].name}吃醋了 (-6)`,
+      'gold',
+    );
+    get().saveToSlot('autosave');
+  },
+
+  resolveAlchemyMiniGame: (res) => {
+    const cur = get().save;
+    if (!cur) return;
+    const rootBonus = SPIRIT_ROOTS[cur.player.spiritRoot].cultivationBonus;
+    const nextFlags = { ...cur.worldFlags, q2_pill_refined: true };
+    let nextInv = cur.inventory;
+    const nextChars = { ...cur.characters };
+    const q = cur.quest ?? { currentIndex: 0, stage: 'intro' as const };
+
+    if (res.grade === 'exploded') {
+      const nextSave: XiuxianSaveState = {
+        ...cur,
+        player: {
+          ...cur.player,
+          ap: Math.max(0, cur.player.ap - 1),
+          cultivation: cur.player.cultivation + 12,
+        },
+        worldFlags: nextFlags,
+        quest: {
+          ...q,
+          unlockedEndings: addUnlockedEnding(q.unlockedEndings, 'be_pill_explosion'),
+        },
+      };
+      const { next } = checkAndSyncQuest(nextSave);
+      set({
+        save: next,
+        activeEndingId: 'be_pill_explosion',
+        stageDialogue: {
+          speakerId: 'jiang_zhiwei',
+          speakerName: '姜知微',
+          mood: 'surprised',
+          playerLine: '三火全偏，丹炉直接起飞炸出蘑菇云',
+          content: '姜知微顶着一头黑灰咳了两声：“师弟……你这炉丹药虽然炸了，但动静大得连掌门都来围观了！”',
+          deltaSummary: ['解锁爆笑结局：丹炉爆炸', '修为 +12'],
+        },
+      });
+      get().saveToSlot('autosave');
+      return;
+    }
+
+    const isLegendary = res.grade === 'legendary';
+    const cultGain = Math.round((isLegendary ? 65 : 35) * rootBonus);
+    const relGain = isLegendary ? 10 : 5;
+    const pillCount = isLegendary ? 2 : 1;
+    nextInv = grantInventoryItem(nextInv, 'ningqi_pill', pillCount).inventory;
+    nextChars.jiang_zhiwei = {
+      ...nextChars.jiang_zhiwei,
+      relation: clamp((nextChars.jiang_zhiwei?.relation ?? 0) + relGain, -100, 100),
+      mood: isLegendary ? 'shy' : 'happy',
+    };
+
+    const draft: XiuxianSaveState = {
+      ...cur,
+      player: {
+        ...cur.player,
+        ap: Math.max(0, cur.player.ap - 1),
+        cultivation: cur.player.cultivation + cultGain,
+      },
+      characters: nextChars,
+      inventory: nextInv,
+      worldFlags: nextFlags,
+    };
+    const { next, justCompletedObjective } = checkAndSyncQuest(draft);
+    const summary = [`修为 +${cultGain}`, `星露凝气丹 ×${pillCount}`, `姜知微 +${relGain}`];
+    set({
+      save: next,
+      stageDialogue: {
+        speakerId: 'jiang_zhiwei',
+        speakerName: '姜知微',
+        mood: isLegendary ? 'shy' : 'happy',
+        playerLine: isLegendary ? '三火完美锁温 92°C，炼成九纹极品仙丹！' : '控火稳健，顺利出炉星露凝气丹',
+        content: isLegendary
+          ? '丹香飘满整座百草悬圃！姜知微崇拜地拉住你衣袖：“九纹极品丹！师弟你简直是天生的丹道奇迹！”'
+          : '随着炉盖轻启，一颗晶莹饱满的星露凝气丹跃入瓷瓶！',
+        deltaSummary: summary,
+      },
+    });
+    get().pushToast(
+      justCompletedObjective ? '✦ 炼丹主线达成！点击绿色按钮推进下一幕！' : summary.join(' · '),
+      'gold',
+    );
+    get().saveToSlot('autosave');
+  },
+
+  resolveGamblingMiniGame: (res) => {
+    const cur = get().save;
+    if (!cur) return;
+    let nextInv = cur.inventory;
+    if (res.itemId) {
+      nextInv = grantInventoryItem(nextInv, res.itemId, 1).inventory;
+    }
+    const netStones = res.stonesWon - res.cost;
+    const nextSave: XiuxianSaveState = {
+      ...cur,
+      player: {
+        ...cur.player,
+        spiritStones: Math.max(0, cur.player.spiritStones + netStones),
+        cultivation: cur.player.cultivation + res.cultivationWon,
+      },
+      inventory: nextInv,
+    };
+    const summary = [
+      `灵石 ${netStones >= 0 ? '+' : ''}${netStones}`,
+      `修为 +${res.cultivationWon}`,
+    ];
+    if (res.itemId && ITEM_CATALOG[res.itemId]) {
+      summary.push(`切出 ${ITEM_CATALOG[res.itemId].name}`);
+    }
+    set({
+      save: nextSave,
+      stageDialogue: {
+        speakerId: 'xie_fuguang',
+        speakerName: '谢扶光',
+        mood: netStones >= 0 ? 'happy' : 'surprised',
+        playerLine: `在云崖赌石坊开出一块原石：${res.tierName}`,
+        content: res.summary,
+        deltaSummary: summary,
+      },
+    });
+    get().pushToast(`云崖赌石：${res.tierName}（${summary.join(' · ')}）`, netStones >= 0 ? 'gold' : 'rose');
+    get().saveToSlot('autosave');
+  },
+
+  resolveSpiritScan: (res) => {
+    const cur = get().save;
+    if (!cur) return;
+    const cultGain = res.success ? 45 : 10;
+    const stoneGain = res.success ? 95 : 0;
+    const nextSave: XiuxianSaveState = {
+      ...cur,
+      player: {
+        ...cur.player,
+        ap: Math.max(0, cur.player.ap - 1),
+        cultivation: cur.player.cultivation + cultGain,
+        spiritStones: cur.player.spiritStones + stoneGain,
+        mindset: clamp(cur.player.mindset + (res.success ? 6 : -3), 0, 100),
+      },
+    };
+    const summary = res.success ? [`揪出伪人！修为 +${cultGain}`, `悬赏灵石 +${stoneGain}`] : [`抓错人了，修为 +${cultGain}`];
+    set({
+      save: nextSave,
+      stageDialogue: {
+        speakerId: 'yun_qingluo',
+        speakerName: '云清洛',
+        mood: res.success ? 'happy' : 'worried',
+        playerLine: `开启神识辨妖，指认【${res.suspectName}】`,
+        content: res.success
+          ? `好一双火眼金睛！【${res.suspectName}】画皮当场碎裂仓皇逃遁，观星司立刻给你发了双倍赏金！`
+          : `哎呀抓错同门了……真正的画皮妖趁乱溜进了云海，下次记得先用神识看清影子和灵脉破绽！`,
+        deltaSummary: summary,
+      },
+    });
+    get().pushToast(summary.join(' · '), res.success ? 'jade' : 'rose');
+    get().saveToSlot('autosave');
+  },
+
+  resolveSecretRealm: (res) => {
+    const cur = get().save;
+    if (!cur) return;
+    let nextInv = cur.inventory;
+    if (res.extracted && res.itemId) {
+      nextInv = grantInventoryItem(nextInv, res.itemId, 1).inventory;
+    }
+    const nextSave: XiuxianSaveState = {
+      ...cur,
+      player: {
+        ...cur.player,
+        ap: Math.max(0, cur.player.ap - 1),
+        spiritStones: cur.player.spiritStones + (res.extracted ? res.stones : 0),
+        cultivation: cur.player.cultivation + res.cultivation,
+      },
+      inventory: nextInv,
+    };
+    const summary = res.extracted
+      ? [`成功撤离第 ${res.depthReached} 层`, `灵石 +${res.stones}`, `修为 +${res.cultivation}`]
+      : [`第 ${res.depthReached} 层撤离失败`, `修为 +${res.cultivation}`];
+    set({
+      save: nextSave,
+      stageDialogue: {
+        speakerId: 'murong_fei',
+        speakerName: '慕容绯',
+        mood: res.extracted ? 'happy' : 'surprised',
+        playerLine: `深入星渊秘境至第 ${res.depthReached} 层`,
+        content: res.extracted
+          ? `满载而归！你见好就收带着满满一纳戒灵石和秘宝安全撤出星渊，慕容绯拍手称赞：“够机灵！”`
+          : `贪心不足翻车啦！星煞暴动把你一路轰出秘境，背包战利品全飞了，好在人没事！`,
+        deltaSummary: summary,
+      },
+    });
+    get().pushToast(summary.join(' · '), res.extracted ? 'gold' : 'rose');
+    get().saveToSlot('autosave');
+  },
+
+  resolveDebateMiniGame: (res) => {
+    const cur = get().save;
+    if (!cur) return;
+    const nextFlags = { ...cur.worldFlags };
+    const q = cur.quest ?? { currentIndex: 0, stage: 'intro' as const };
+
+    if (res.success) {
+      nextFlags.q8_intel_found = true;
+      const nextChars = { ...cur.characters };
+      nextChars.xie_fuguang = {
+        ...nextChars.xie_fuguang,
+        relation: clamp((nextChars.xie_fuguang?.relation ?? 0) + 8, -100, 100),
+        mood: 'happy',
+      };
+      const draft: XiuxianSaveState = {
+        ...cur,
+        player: {
+          ...cur.player,
+          ap: Math.max(0, cur.player.ap - 1),
+          spiritStones: cur.player.spiritStones + 80,
+          cultivation: cur.player.cultivation + 35,
+        },
+        characters: nextChars,
+        worldFlags: nextFlags,
+      };
+      const { next, justCompletedObjective } = checkAndSyncQuest(draft);
+      const summary = ['话术完胜！灵石 +80', '修为 +35', '谢扶光 +8'];
+      set({
+        save: next,
+        stageDialogue: {
+          speakerId: 'xie_fuguang',
+          speakerName: '谢扶光',
+          mood: 'happy',
+          playerLine: '三寸不烂之舌击穿黑市眼线心理防线',
+          content: '黑市眼线被你忽悠得把内鬼实锤全招了，还倒贴了一袋灵石！谢扶光笑得合不拢嘴：“你这张嘴简直是修仙界核武器！”',
+          deltaSummary: summary,
+        },
+      });
+      get().pushToast(
+        justCompletedObjective ? '✦ 黑市暗访主线达成！点击绿色按钮推进下一幕！' : summary.join(' · '),
+        'gold',
+      );
+      get().saveToSlot('autosave');
+      return;
+    }
+
+    const nextSave: XiuxianSaveState = {
+      ...cur,
+      player: {
+        ...cur.player,
+        ap: Math.max(0, cur.player.ap - 1),
+        cultivation: cur.player.cultivation + 10,
+      },
+      quest: {
+        ...q,
+        unlockedEndings: res.triggeredBe
+          ? addUnlockedEnding(q.unlockedEndings, 'be_market_dishwasher')
+          : q.unlockedEndings,
+      },
+    };
+    set({
+      save: nextSave,
+      activeEndingId: res.triggeredBe ? 'be_market_dishwasher' : get().activeEndingId,
+      stageDialogue: {
+        speakerId: 'xie_fuguang',
+        speakerName: '谢扶光',
+        mood: 'surprised',
+        playerLine: '话术翻车，被黑市老板轰出门外',
+        content: '对方耐心清零把你轰了出来！谢扶光忍笑拍拍你肩膀：“别气馁，换套话术咱们再来一次！”',
+        deltaSummary: ['话术翻车 · 修为 +10'],
+      },
     });
     get().saveToSlot('autosave');
   },
@@ -1158,6 +1642,9 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       storyBeatMode: 'intro',
       stageDialogue: null,
       activeLetter: null,
+      activeEndingId: null,
+      activeShuraPair: null,
+      activeCutsceneId: 'opening_transmigrate',
       selectedChatChar: q0.introBeats[0].speakerId,
       storyError: null,
       chatError: null,
@@ -1584,7 +2071,11 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       },
     };
     const { next, justCompletedObjective } = checkAndSyncQuest(draft);
-    set({ save: next });
+    set({
+      save: next,
+      activeCutsceneId:
+        res.success && res.isMajor ? 'breakthrough_tribulation' : get().activeCutsceneId,
+    });
     if (res.success) {
       sfx.breakthrough();
       get().pushToast(
@@ -1631,7 +2122,11 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         .map((c) => c.id);
 
     const battle = createCombatBattle(cur, encounter, chosenAssists);
-    set({ activeCombat: battle });
+    set({
+      activeCombat: battle,
+      activeCutsceneId:
+        encounterId === 'celestial_star_dragon' ? 'star_dragon_awakening' : get().activeCutsceneId,
+    });
     sfx.ultimateSkill();
 
     const firstActive = battle.units.find((u) => u.uid === battle.activeUnitUid);

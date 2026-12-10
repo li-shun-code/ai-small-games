@@ -10,7 +10,10 @@ export interface SceneActionDef {
     | 'sword_practice'
     | 'date_chat'
     | 'open_arena'
-    | 'banquet_oath';
+    | 'banquet_oath'
+    | 'open_gamble'
+    | 'open_scan'
+    | 'open_secret_realm';
   label: string;
   desc: string;
   apCost: number;
@@ -32,14 +35,15 @@ export const MAP_SCENES: MapSceneDef[] = [
   {
     id: 'taisu_terrace',
     name: '太素星台',
-    subtitle: '悬崖古殿与巨型黄金星盘，宗门中枢所在',
+    subtitle: '悬崖古殿与巨型黄金星盘，宗门中枢与神识巡查所在',
     bgUrl: './assets/games/wendao-hongchen/bg_taisu_terrace.webp',
     locationLabel: '太素星台',
-    residents: ['shen_yanqiu', 'yun_qingluo', 'taisu_zhenren'],
+    residents: ['shen_yanqiu', 'yun_qingluo', 'su_wanxing', 'taisu_zhenren'],
     defaultSpeaker: 'shen_yanqiu',
-    quickTag: '主线中枢 · 观星打坐',
+    quickTag: '主线中枢 · 神识辨妖',
     actions: [
       { id: 'meditate', label: '观星挂机打坐', desc: '消耗 1 精力，修为大涨 + 稳固心境', apCost: 1 },
+      { id: 'open_scan', label: '神识辨妖找伪人', desc: '消耗 1 精力，扫描灵脉揪出潜伏画皮妖修', apCost: 1 },
       { id: 'date_chat', label: '找红颜唠嗑整活', desc: '消耗 1 精力，互动涨好感', apCost: 1 },
       { id: 'banquet_oath', label: '出席星台盛会', desc: '触发星灯夜宴大典', apCost: 0 },
     ],
@@ -47,37 +51,38 @@ export const MAP_SCENES: MapSceneDef[] = [
   {
     id: 'herb_garden',
     name: '百草悬圃',
-    subtitle: '云雾仙药圃与白玉小径，姜知微的快乐老家',
+    subtitle: '云雾仙药圃与白玉小径，姜知微与苏晚星的科研基地',
     bgUrl: './assets/games/wendao-hongchen/bg_herb_garden.webp',
     locationLabel: '百草悬圃',
-    residents: ['jiang_zhiwei', 'pei_shuying'],
+    residents: ['jiang_zhiwei', 'su_wanxing', 'pei_shuying'],
     defaultSpeaker: 'jiang_zhiwei',
-    quickTag: '采摘灵草 · 科学炼丹',
+    quickTag: '采摘灵草 · 奇迹炼丹',
     actions: [
       { id: 'gather_herb', label: '采摘星露草', desc: '消耗 1 精力，采集灵草并赚取灵石', apCost: 1 },
-      { id: 'refine_pill', label: '手冲科学炼丹', desc: '消耗 1 精力，必成星露凝气丹', apCost: 1 },
+      { id: 'refine_pill', label: '奇迹控火炼丹', desc: '消耗 1 精力，3轮控火拼手速：九纹仙丹或爆笑炸炉', apCost: 1 },
       { id: 'date_chat', label: '陪师妹摸鱼喝茶', desc: '消耗 1 精力，好感飙升', apCost: 1 },
     ],
   },
   {
     id: 'mirage_market',
     name: '云崖夜市',
-    subtitle: '灯火璀璨的仙侠步行街，坊市淘宝与情报集散地',
+    subtitle: '灯火璀璨的仙侠步行街，坊市淘宝、赌石盲盒与话术暗访地',
     bgUrl: './assets/games/wendao-hongchen/bg_mirage_market.webp',
     locationLabel: '云崖夜市',
-    residents: ['xie_fuguang', 'jiu_niang'],
+    residents: ['xie_fuguang', 'murong_fei', 'jiu_niang'],
     defaultSpeaker: 'xie_fuguang',
-    quickTag: '坊市砍价 · 暗访情报',
+    quickTag: '云崖赌石 · 话术说服',
     actions: [
       { id: 'open_shop', label: '逛坊市砍价淘宝', desc: '买丹药与女主最爱礼物（不耗精力）', apCost: 0 },
-      { id: 'investigate_market', label: '暗访黑市情报', desc: '消耗 1 精力，查内鬼顺便赚外快', apCost: 1 },
-      { id: 'date_chat', label: '和谢扶光聊风投', desc: '消耗 1 精力，互动涨好感', apCost: 1 },
+      { id: 'open_gamble', label: '云崖赌石开盲盒', desc: '一刀天堂一刀地狱，切出太古星髓暴富（不耗精力）', apCost: 0 },
+      { id: 'investigate_market', label: '话术说服套情报', desc: '消耗 1 精力，心理博弈击穿黑市眼线防线', apCost: 1 },
+      { id: 'date_chat', label: '和夜市佳人唠嗑', desc: '消耗 1 精力，互动涨好感', apCost: 1 },
     ],
   },
   {
     id: 'snow_sword_peak',
     name: '剑雪峰',
-    subtitle: '万仞飞雪绝壁，高冷剑仙沈砚秋独处练剑之地',
+    subtitle: '万仞飞雪绝壁，高冷剑仙沈砚秋练剑与秘境入口所在',
     bgUrl: './assets/games/wendao-hongchen/bg_snow_sword_peak.webp',
     locationLabel: '剑雪峰',
     residents: ['shen_yanqiu', 'lu_hanzhou'],
@@ -85,6 +90,7 @@ export const MAP_SCENES: MapSceneDef[] = [
     quickTag: '剑意试炼 · 雪夜誓约',
     actions: [
       { id: 'sword_practice', label: '雪崖练剑悟道', desc: '消耗 1 精力，修为与剑意大涨', apCost: 1 },
+      { id: 'open_secret_realm', label: '星渊秘境搜打撤', desc: '消耗 1 精力，5层探宝见好就收或赌命翻倍', apCost: 1 },
       { id: 'date_chat', label: '逗高冷师姐破功', desc: '消耗 1 精力，沈砚秋好感大涨', apCost: 1 },
       { id: 'banquet_oath', label: '许下山海道侣誓约', desc: '与羁绊最深红颜结为道侣', apCost: 0 },
     ],
@@ -92,14 +98,15 @@ export const MAP_SCENES: MapSceneDef[] = [
   {
     id: 'battle_arena',
     name: '演武场',
-    subtitle: '星海盘龙浮空擂台，讨妖悬赏与终极屠龙战场',
+    subtitle: '星海盘龙浮空擂台，15大讨妖悬赏与星渊秘境入口',
     bgUrl: './assets/games/wendao-hongchen/bg_battle_arena.webp',
     locationLabel: '演武场',
-    residents: ['pei_shuying', 'yun_qingluo'],
+    residents: ['pei_shuying', 'murong_fei', 'yun_qingluo'],
     defaultSpeaker: 'pei_shuying',
-    quickTag: '编队讨妖 · 终极屠龙',
+    quickTag: '15大悬赏 · 秘境搜打撤',
     actions: [
-      { id: 'open_arena', label: '开启讨妖悬赏', desc: '自由编队 + 支持自动战斗与2倍速', apCost: 0 },
+      { id: 'open_arena', label: '开启讨妖悬赏', desc: '7位红颜自由编队 + 自动战斗与2倍速', apCost: 0 },
+      { id: 'open_secret_realm', label: '星渊秘境搜打撤', desc: '消耗 1 精力，5层高危寻宝随时安全撤离', apCost: 1 },
       { id: 'sword_practice', label: '擂台热身切磋', desc: '消耗 1 精力，涨修为练手感', apCost: 1 },
     ],
   },
@@ -124,6 +131,8 @@ export interface DialogueBeat {
 export interface QuestChoiceOption {
   styleTag: '现代整活' | '正经修仙' | '嘴甜撩人';
   label: string;
+  branchTag?: string;
+  endingId?: string;
   replyBeats: DialogueBeat[];
   relationBonus?: number;
   alignmentKey?: 'righteous' | 'cunning' | 'romantic';
@@ -224,16 +233,18 @@ export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
       },
       {
         styleTag: '正经修仙',
-        label: '“谨遵师姐法旨！我这就火速赶往百草悬圃采药！”',
+        branchTag: '躺平摸鱼BE',
+        endingId: 'be_broom_50_years',
+        label: '“刚穿越就 996？我选择当场躺平罢工，爱谁采谁采！”',
         replyBeats: [
           {
             speakerId: 'shen_yanqiu',
-            mood: 'happy',
-            text: '沈砚秋微微颔首，冰山般的神色缓和了三分：“倒还算勤快。姜师妹就在悬圃照看药田，你去了报我名字即可。”',
+            mood: 'angry',
+            text: '沈砚秋柳眉倒竖，剑鞘轻轻一敲你的脑门：“好个胆大包天的惫懒弟子！既如此，你便留在山门扫地反省五十年罢！”',
           },
         ],
-        relationBonus: 5,
-        alignmentKey: 'righteous',
+        relationBonus: -2,
+        alignmentKey: 'cunning',
       },
     ],
     objectiveSummary: '前往「百草悬圃」，点击【采摘星露草】',
@@ -671,9 +682,15 @@ export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
     targetScene: 'snow_sword_peak',
     highlightAction: 'date_chat',
     checkCompleted: (s) =>
-      (['shen_yanqiu', 'jiang_zhiwei', 'xie_fuguang', 'pei_shuying', 'yun_qingluo'] as CharacterId[]).some(
-        (id) => (s.characters[id]?.relation ?? 0) >= 30,
-      ),
+      ([
+        'shen_yanqiu',
+        'jiang_zhiwei',
+        'xie_fuguang',
+        'pei_shuying',
+        'yun_qingluo',
+        'murong_fei',
+        'su_wanxing',
+      ] as CharacterId[]).some((id) => (s.characters[id]?.relation ?? 0) >= 30),
     turnInScene: 'herb_garden',
     turnInBeats: [
       {
@@ -741,16 +758,18 @@ export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
       },
       {
         styleTag: '正经修仙',
-        label: '“孽畜休得放肆，立刻交出星髓玉盒！”',
+        branchTag: 'Tony老师BE',
+        endingId: 'be_fox_hairdresser',
+        label: '“不打了！狐兄不如坐下，我给你九条尾巴做个全套烫染护理！”',
         replyBeats: [
           {
             speakerId: 'jiang_zhiwei',
-            mood: 'worried',
-            text: '姜知微攥紧药囊：“小心它的九尾迷心阵，我们一起上！”',
+            mood: 'surprised',
+            text: '九尾狐居然真被你忽悠得心动了，当场把你扛回青丘洞府签了百年“御用美发师卖身契”！姜知微在后面目瞪口呆！',
           },
         ],
-        relationBonus: 5,
-        alignmentKey: 'righteous',
+        relationBonus: 2,
+        alignmentKey: 'cunning',
       },
     ],
     objectiveSummary: '在「演武场」编队击败【迷雾竹林 · 九尾赤狐妖】',
@@ -1088,7 +1107,15 @@ export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
       cultivation: 200,
       spiritStones: 300,
       itemId: 'ningxing_dew',
-      relationBonus: { shen_yanqiu: 10, jiang_zhiwei: 10, xie_fuguang: 10, pei_shuying: 10, yun_qingluo: 10 },
+      relationBonus: {
+        shen_yanqiu: 10,
+        jiang_zhiwei: 10,
+        xie_fuguang: 10,
+        pei_shuying: 10,
+        yun_qingluo: 10,
+        murong_fei: 10,
+        su_wanxing: 10,
+      },
       flag: 'q11_done',
     },
   },
@@ -1134,16 +1161,18 @@ export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
       },
       {
         styleTag: '正经修仙',
-        label: '“诸位同袍，随我共破九霄星渊苍龙试炼！”',
+        branchTag: '真龙铲屎官BE',
+        endingId: 'be_dragon_pet',
+        label: '“龙哥别打架了，要不我天天给你挠下巴当专属铲屎官？”',
         replyBeats: [
           {
             speakerId: 'shen_yanqiu',
-            mood: 'neutral',
-            text: '众红颜齐声应和，灵光冲天而起：“战！”',
+            mood: 'surprised',
+            text: '太古苍龙居然真的舒服地眯起龙眼，一爪把你捞到龙背上带回九霄龙宫当了万年御用铲屎官……',
           },
         ],
-        relationBonus: 8,
-        alignmentKey: 'righteous',
+        relationBonus: 0,
+        alignmentKey: 'cunning',
       },
     ],
     objectiveSummary: '在「演武场」击败终极 BOSS【九霄星渊 · 太古星渊苍龙】',
@@ -1169,7 +1198,15 @@ export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
       cultivation: 300,
       spiritStones: 500,
       itemId: 'ningxing_dew',
-      relationBonus: { shen_yanqiu: 15, jiang_zhiwei: 15, xie_fuguang: 15, pei_shuying: 15, yun_qingluo: 15 },
+      relationBonus: {
+        shen_yanqiu: 15,
+        jiang_zhiwei: 15,
+        xie_fuguang: 15,
+        pei_shuying: 15,
+        yun_qingluo: 15,
+        murong_fei: 15,
+        su_wanxing: 15,
+      },
       flag: 'main_story_cleared',
     },
   },
@@ -1229,6 +1266,23 @@ export const TEN_DAY_LETTERS: TenDayLetterDef[] = [
     cultivation: 30,
     spiritStones: 50,
     relationDelta: 6,
+  },
+  {
+    senderId: 'murong_fei',
+    title: '慕容绯的绯月秘笺',
+    body: '“小道士，云崖赌石坊今晚新到一批太古紫晶原石。本少宫主替你留了最邪门的一块——赢了分我一半，输了就来绯月魔宫给我端茶倒水！”',
+    rewardText: '慕容绯好感 +7 · 灵石 +90',
+    spiritStones: 90,
+    relationDelta: 7,
+  },
+  {
+    senderId: 'su_wanxing',
+    title: '苏晚星的阵法优化报告',
+    body: '“我按你说的‘并发多线程’思路重构了太素星盘聚灵阵，灵气吞吐率提升了 47%！这是给你分发的绩效修为与灵茶，记得来百草悬圃帮我做联调测试。”',
+    rewardText: '苏晚星好感 +7 · 修为 +42 · 悬圃凝星茶×1',
+    cultivation: 42,
+    relationDelta: 7,
+    itemId: 'ningxing_tea',
   },
 ];
 
@@ -1293,6 +1347,30 @@ export const FUNNY_DATE_SCRIPTS: Record<
     {
       prompt: '你陪她在星台数星星，顺口讲了几个现代星座梗。',
       reply: '云清洛听得入迷，轻轻靠过来一点：“你讲的星空故事，比宗门古籍里有趣多了。”',
+      mood: 'shy',
+    },
+  ],
+  murong_fei: [
+    {
+      prompt: '你调侃她：“绯月少宫主整天穿这么飒，来正道宗门卧底是不是顺便来蹭免费空调的？”',
+      reply: '慕容绯红唇微扬，指尖绕起一缕赤红魔焰：“小道士嘴真欠……不过本宫确实挺喜欢看你被我逗得手忙脚乱的样子。”',
+      mood: 'happy',
+    },
+    {
+      prompt: '你递给她一串云崖夜市刚烤好的糖葫芦：“魔教少主也吃甜的吧？”',
+      reply: '慕容绯眸光微微一柔，接过去轻咬一口：“……算你有点良心。下次谁欺负你，本宫替你烧了他山门。”',
+      mood: 'shy',
+    },
+  ],
+  su_wanxing: [
+    {
+      prompt: '你问她：“苏首席，你这浮空机关鹤能不能加上自动驾驶和语音导航？”',
+      reply: '苏晚星扶了扶单片灵镜，眼睛瞬间放光：“语音导航？绝妙架构！走，去我工坊画个 V2.0 蓝图！”',
+      mood: 'surprised',
+    },
+    {
+      prompt: '你心疼她熬夜画阵法图纸，顺手递上一杯热灵茶：“别当修仙界 007 了，先喝口茶。”',
+      reply: '苏晚星耳根一红，小声嘟囔：“才、才没有熬夜……不过这杯茶，温度刚好 65 度，我很喜欢。”',
       mood: 'shy',
     },
   ],

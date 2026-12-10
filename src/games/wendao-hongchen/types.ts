@@ -4,6 +4,8 @@ export type CharacterId =
   | 'xie_fuguang'
   | 'pei_shuying'
   | 'yun_qingluo'
+  | 'murong_fei'
+  | 'su_wanxing'
   | 'taisu_zhenren'
   | 'gu_changfeng'
   | 'lu_hanzhou'
@@ -18,7 +20,9 @@ export type RomanceId =
   | 'jiang_zhiwei'
   | 'xie_fuguang'
   | 'pei_shuying'
-  | 'yun_qingluo';
+  | 'yun_qingluo'
+  | 'murong_fei'
+  | 'su_wanxing';
 export type MoodType = 'neutral' | 'happy' | 'shy' | 'worried' | 'angry' | 'surprised';
 
 export type OriginId = 'humble_rogue' | 'clan_branch' | 'sect_servant';
@@ -101,7 +105,10 @@ export interface QuestProgressState {
   currentIndex: number;      // 0 ~ 11 (12 步主线), 12 表示已通关自由游玩
   stage: QuestStage;         // intro(待看开场剧情) -> active(去执行行动) -> turnin(已达标待交任务) -> completed
   highestIndex?: number;     // 历史到达过的最远节点索引，用于故事线图鉴回溯与重温
-  pickedChoices?: Record<number, number>; // 记录每一幕玩家选过的分支索引 (0/1/2)
+  pickedChoices?: Record<number, number>; // 记录每一幕玩家最近选过的分支索引 (0/1/2)
+  unlockedBranches?: Record<number, number[]>; // 记录每一幕玩家探索过的所有分支索引
+  unlockedEndings?: string[]; // 已收集的结局 ID 列表（含搞笑 BE 与正式结局）
+  cyclesRemaining?: number;  // 距离九霄星潮决战剩余旬数（默认 12 旬倒计时压力）
 }
 
 export interface XiuxianSaveState {

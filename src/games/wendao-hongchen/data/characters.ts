@@ -181,6 +181,70 @@ export const CHARACTER_DEFS: Record<CharacterId, CharacterStaticDef> = {
       ],
     },
   },
+  murong_fei: {
+    id: 'murong_fei',
+    name: '慕容绯',
+    title: '绯月魔宫 · 少宫主',
+    sect: '绯月魔宫',
+    isRomance: true,
+    archetype: 'heroine',
+    portraitUrl: './assets/games/wendao-hongchen/murong_fei.webp',
+    exprSheetUrl: './assets/games/wendao-hongchen/murong_fei_expr.webp',
+    themeColor: '#fb7185',
+    accentGradient: 'from-rose-950/85 via-fuchsia-950/75 to-slate-950',
+    bio: '黑红鎏金长裙、眼尾一点朱砂泪痣的魔道少宫主。嘴上天天威胁要把正道修士抓回魔宫当炉鼎，实则纯情得一夸就耳红，最爱逛夜市吃糖葫芦。',
+    personality:
+      '嚣张毒舌、撩人反差萌，表面高傲强势，被反撩时瞬间炸毛结巴；极度护短，只要认定了你，哪怕与全修仙界为敌也敢替你撑腰。',
+    secretHook:
+      '魔宫内斗正烈，她乔装潜入云崖夜市寻找太素星盘密匙，却被主角的现代整活彻底带偏了画风。',
+    favoriteItems: ['mirage_jade', 'ningxing_dew', 'frost_lotus'],
+    dislikedItems: [],
+    initialRelation: 4,
+    combatProfile: {
+      baseHp: 960,
+      baseAtk: 162,
+      baseDef: 68,
+      baseSpd: 126,
+      critRate: 0.3,
+      skills: [
+        { id: 'mrf_s1', name: '绯月掠影', fireCost: 0, targetType: 'enemy_single', powerRatio: 1.08, gainFire: 1, vfx: 'slash', desc: '暗红月刃高速斩击单体，回复 1 点星火。' },
+        { id: 'mrf_s2', name: '魅影摄魂', fireCost: 2, targetType: 'enemy_single', powerRatio: 1.45, pushBar: 25, applyDebuff: 'def_down', vfx: 'debuff', desc: '重创单体、击退行动条 25% 并破防。' },
+        { id: 'mrf_s3', name: '血月倾城杀', fireCost: 3, targetType: 'enemy_all', powerRatio: 1.72, applyDebuff: 'bleed', vfx: 'ultimate', desc: '引动绯月魔域席卷全场，爆发超高暴击群伤。' },
+      ],
+    },
+  },
+  su_wanxing: {
+    id: 'su_wanxing',
+    name: '苏晚星',
+    title: '天机机关阁 · 首席阵法架构师',
+    sect: '太素观星阁',
+    isRomance: true,
+    archetype: 'heroine',
+    portraitUrl: './assets/games/wendao-hongchen/su_wanxing.webp',
+    exprSheetUrl: './assets/games/wendao-hongchen/su_wanxing_expr.webp',
+    themeColor: '#38bdf8',
+    accentGradient: 'from-cyan-950/80 via-slate-900 to-blue-950/75',
+    bio: '常年顶着淡淡黑眼圈、怀抱青铜算盘与鲁班星匣的天才机关少女。把修仙阵法当“代码”写，和现代穿越者主角一拍即合、疯狂对暗号。',
+    personality:
+      '呆萌理工女、吐槽精准、平时社恐宅在星台改阵法，一聊到黑科技和现代发明就两眼放光，是个给杯灵茶就能通宵干活的宝藏队友。',
+    secretHook:
+      '太素星盘底层阵纹出现“内存泄漏”正是她最先发现的，主角怀里的折叠屏玉简就是她当年无意间做出的实验原型机。',
+    favoriteItems: ['ningxing_tea', 'sword_rubbing', 'huxin_pill'],
+    dislikedItems: [],
+    initialRelation: 10,
+    combatProfile: {
+      baseHp: 1080,
+      baseAtk: 132,
+      baseDef: 88,
+      baseSpd: 121,
+      critRate: 0.18,
+      skills: [
+        { id: 'swx_s1', name: '星匣飞梭', fireCost: 0, targetType: 'enemy_single', powerRatio: 1.0, gainFire: 1, vfx: 'slash', desc: '放出机关星梭攻击敌方并回 1 点星火。' },
+        { id: 'swx_s2', name: '天机防火墙', fireCost: 2, targetType: 'ally_all', powerRatio: 0, shieldRatio: 0.28, gainFire: 2, vfx: 'heal', desc: '展开机关能量护盾保护全队，并回收 2 点星火。' },
+        { id: 'swx_s3', name: '九霄雷霆矩阵', fireCost: 3, targetType: 'enemy_all', powerRatio: 1.52, applyDebuff: 'slow', vfx: 'flame', desc: '启动天机雷阵轰击全体敌人并附加减速。' },
+      ],
+    },
+  },
 
   // ================= 八位宗门与江湖 NPC（复用 4 套真人通用立绘，零体积膨胀） =================
   taisu_zhenren: {
@@ -424,6 +488,8 @@ export const ROMANCE_IDS: CharacterId[] = [
   'xie_fuguang',
   'pei_shuying',
   'yun_qingluo',
+  'murong_fei',
+  'su_wanxing',
 ];
 export const NPC_IDS: CharacterId[] = [
   'taisu_zhenren',
