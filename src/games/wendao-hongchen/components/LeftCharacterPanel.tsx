@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Backpack, BookMarked, HeartHandshake, Sparkles, Users } from 'lucide-react';
+import { Backpack, BookMarked, Gift, HeartHandshake, Sparkles, Users } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,15 +8,38 @@ import { CHARACTER_DEFS, NPC_IDS, ROMANCE_IDS } from '../data/characters';
 import { ITEM_CATALOG } from '../data/items';
 import { getRelationStageLabel } from '../data/world';
 import { useXiuxianStore } from '../store/useXiuxianStore';
-import type { CharacterId } from '../types';
+import type { CharacterId, ItemDef } from '../types';
 import { CharacterPortrait } from './CharacterPortrait';
 
-export function LeftCharacterPanel() {
+interface Props {
+  activeTab?: 'people' | 'bag' | 'facts';
+  onTabChange?: (tab: 'people' | 'bag' | 'facts') => void;
+  onOpenChat?: () => void;
+}
+
+const CATEGORY_LABEL: Record<ItemDef['category'], string> = {
+  pill: '灵丹',
+  herb: '灵草',
+  manual: '典籍',
+  treasure: '奇珍',
+  token: '信物',
+};
+
+export function LeftCharacterPanel({ activeTab, onTabChange, onOpenChat }: Props) {
   const save = useXiuxianStore((s) => s.save);
   const selectedChatChar = useXiuxianStore((s) => s.selectedChatChar);
   const setSelectedChatChar = useXiuxianStore((s) => s.setSelectedChatChar);
   const useInventoryItem = useXiuxianStore((s) => s.useInventoryItem);
+  const sendCharacterChat = useXiuxianStore((s) => s.sendCharacterChat);
+  const chatLoading = useXiuxianStore((s) => s.chatLoading);
   const [preferExpr, setPreferExpr] = useState(false);
+  const [innerTab, setInnerTab] = useState<'people' | 'bag' | 'facts'>('people');
+  const currentTab = activeTab ?? innerTab;
+  const handleTabChange = (val: string) => {
+    const next = val as 'people' | 'bag' | 'facts';
+    setInnerTab(next);
+    onTabChange?.(next);
+  };
 
   if (!save) return null;
 
@@ -118,7 +141,7 @@ export function LeftCharacterPanel() {
         </p>
       </div>
 
-      <Tabs defaultValue="people" className="mt-3 flex min-h-0 flex-1 flex-col">
+      <Tabs value={currentTab} onValueChange={handleTabChange} className="mt-3 flex min-h-0 flex-1 flex-col">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="people" className="gap-1">
             <Users className="h-3.5 w-3.5" />
@@ -152,31 +175,63 @@ export function LeftCharacterPanel() {
         </TabsContent>
 
         <TabsContent value="bag" className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+          <div className="flex items-center justify-between rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+            <span>随身纳戒 · 共 {save.inventory.reduce((sum, i) => sum + i.count, 0)} 件灵物</span>
+            <span className="text-[10px] text-amber-300/80">当前赠礼对象：{activeDef.name}</span>
+          </div>
           {save.inventory.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">纳戒空空如也，去奇遇或斗法获取灵物吧。</p>
+            <p className="py-6 text-center text-xs text-muted-foreground">
+              纳戒空空如也，可去大地图【云游寻奇】、坊市采购或在传音玉简向好友讨要灵物。
+            </p>
           ) : (
             save.inventory.map((slot) => {
               const item = ITEM_CATALOG[slot.itemId];
               if (!item) return null;
+              const isFav = activeDef.favoriteItems.includes(item.id);
               return (
                 <div
                   key={slot.itemId}
                   className="rounded-lg border border-border/70 bg-secondary/25 p-2.5 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-foreground">
-                      {item.name} <span className="text-primary">×{slot.count}</span>
-                    </span>
-                    {item.usable && (
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate font-medium text-foreground">
+                        {item.name} <span className="text-primary">×{slot.count}</span>
+                      </span>
+                      <Badge variant="secondary" className="px-1.5 py-0 text-[9px]">
+                        {CATEGORY_LABEL[item.category]}
+                      </Badge>
+                      {isFav && (
+                        <Badge className="bg-rose-500/20 px-1.5 py-0 text-[9px] text-rose-200">
+                          {activeDef.name}最爱
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {item.usable && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => useInventoryItem(item.id)}
+                        >
+                          服用
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-6 px-2 text-[11px]"
-                        onClick={() => useInventoryItem(item.id)}
+                        disabled={chatLoading}
+                        className="h-6 gap-1 border-amber-400/40 bg-amber-500/10 px-2 text-[11px] text-amber-200 hover:bg-amber-500/20"
+                        onClick={() => {
+                          void sendCharacterChat('', item.id);
+                          onOpenChat?.();
+                        }}
                       >
-                        服用
+                        <Gift className="h-3 w-3" />
+                        赠予
                       </Button>
-                    )}
+                    </div>
                   </div>
                   <p className="mt-1 text-[11px] text-muted-foreground">{item.desc}</p>
                 </div>

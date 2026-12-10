@@ -122,6 +122,9 @@ export interface ChatMessage {
   mood?: MoodType;
   innerThought?: string;
   giftItemId?: string;
+  relationDelta?: number;
+  grantedItemText?: string;
+  grantedStones?: number;
   timestamp: number;
 }
 

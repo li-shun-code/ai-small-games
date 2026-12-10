@@ -87,6 +87,7 @@ export function SectWorldMap({ onOpenStoryFlow }: Props) {
   const setPetPalaceOpen = useXiuxianStore((s) => s.setPetPalaceOpen);
   const setTournamentOpen = useXiuxianStore((s) => s.setTournamentOpen);
   const setAuctionOpen = useXiuxianStore((s) => s.setAuctionOpen);
+  const triggerExploreEncounter = useXiuxianStore((s) => s.triggerExploreEncounter);
 
   const [worldBgFailed, setWorldBgFailed] = useState(false);
 
@@ -184,6 +185,15 @@ export function SectWorldMap({ onOpenStoryFlow }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => triggerExploreEncounter(focusedRegion?.id)}
+            className="gap-1 border-sky-400/45 bg-sky-950/45 text-xs text-sky-100 hover:bg-sky-500/25"
+          >
+            <Compass className="h-3.5 w-3.5 text-sky-300" />
+            云游寻奇
+          </Button>
           <Button
             size="sm"
             variant="outline"

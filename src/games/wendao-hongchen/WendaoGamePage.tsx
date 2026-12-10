@@ -73,6 +73,7 @@ export default function WendaoGamePage() {
 
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [rosterDrawerOpen, setRosterDrawerOpen] = useState(false);
+  const [rosterTab, setRosterTab] = useState<'people' | 'bag' | 'facts'>('people');
   const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [storyFlowOpen, setStoryFlowOpen] = useState(false);
@@ -169,6 +170,12 @@ export default function WendaoGamePage() {
         onOpenSave={() => setSaveDialogOpen(true)}
         onOpenRoster={() => {
           setChatDrawerOpen(false);
+          setRosterTab('people');
+          setRosterDrawerOpen(true);
+        }}
+        onOpenBag={() => {
+          setChatDrawerOpen(false);
+          setRosterTab('bag');
           setRosterDrawerOpen(true);
         }}
         onOpenStudio={() => setStudioOpen(true)}
@@ -274,7 +281,14 @@ export default function WendaoGamePage() {
               <X className="h-4 w-4" />
             </button>
             <div className="min-h-0 flex-1">
-              <LeftCharacterPanel />
+              <LeftCharacterPanel
+                activeTab={rosterTab}
+                onTabChange={setRosterTab}
+                onOpenChat={() => {
+                  setRosterDrawerOpen(false);
+                  setChatDrawerOpen(true);
+                }}
+              />
             </div>
           </div>
         </div>

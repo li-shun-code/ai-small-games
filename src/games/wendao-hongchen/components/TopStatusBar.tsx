@@ -30,11 +30,12 @@ import { useXiuxianStore } from '../store/useXiuxianStore';
 interface Props {
   onOpenSave: () => void;
   onOpenRoster: () => void;
+  onOpenBag: () => void;
   onOpenStudio: () => void;
   onOpenStoryFlow: () => void;
 }
 
-export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio, onOpenStoryFlow }: Props) {
+export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenBag, onOpenStudio, onOpenStoryFlow }: Props) {
   const navigate = useNavigate();
   const save = useXiuxianStore((s) => s.save);
   const openWorldMap = useXiuxianStore((s) => s.openWorldMap);
@@ -50,6 +51,7 @@ export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio, onOpenSto
 
   if (!save) return null;
   const { player } = save;
+  const bagCount = save.inventory.reduce((sum, i) => sum + i.count, 0);
   const cultPct = Math.min(100, Math.round((player.cultivation / player.maxCultivation) * 100));
   const canBreakthrough = player.cultivation >= player.maxCultivation;
   const sectRankDef = SECT_RANKS[player.sectRank ?? 0] ?? SECT_RANKS[0];
@@ -205,14 +207,29 @@ export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio, onOpenSto
           <Button
             variant="outline"
             size="sm"
-            className="gap-1.5 border-amber-400/35 bg-white/5 text-amber-100 hover:bg-amber-500/15"
+            className="gap-1.5 border-amber-400/45 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25"
+            onClick={() => {
+              sfx.click();
+              onOpenBag();
+            }}
+          >
+            <Backpack className="h-3.5 w-3.5 text-amber-300" />
+            <span>纳戒</span>
+            <span className="rounded-full bg-amber-400/25 px-1.5 text-[10px] font-bold text-amber-200">
+              {bagCount}
+            </span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 border-rose-400/35 bg-white/5 text-rose-100 hover:bg-rose-500/15"
             onClick={() => {
               sfx.click();
               onOpenRoster();
             }}
           >
-            <Backpack className="h-3.5 w-3.5 text-amber-300" />
-            <span className="hidden sm:inline">红颜 · 纳戒</span>
+            <Sparkles className="h-3.5 w-3.5 text-rose-300" />
+            <span className="hidden sm:inline">红颜谱</span>
           </Button>
           <Button
             variant="outline"

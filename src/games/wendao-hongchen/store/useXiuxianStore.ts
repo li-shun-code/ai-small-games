@@ -61,6 +61,7 @@ import {
   attemptBreakthrough,
   clamp,
   evaluateChapterProgress,
+  generateOfflineChatReply,
   generateOfflineStoryFallback,
   grantInventoryItem,
   pickNextStoryEvent,
@@ -508,6 +509,7 @@ interface XiuxianStore {
   }) => void;
   winAuctionLot: (lot: AuctionLotDef, paidStones: number) => void;
   resolveAuctionAmbush: (mode: 'fight' | 'rescue' | 'frame') => void;
+  triggerExploreEncounter: (regionId?: RegionId) => void;
   resolveRandomEncounter: (choiceIndex: number) => void;
   dismissRandomEncounter: () => void;
 
@@ -1146,6 +1148,35 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     get().saveToSlot('autosave');
   },
 
+  triggerExploreEncounter: (regionId) => {
+    const cur = get().save;
+    if (!cur) return;
+    if (cur.player.ap <= 0) {
+      sfx.defeat();
+      get().pushToast('本旬精力已用完！请先点击【结旬休整】恢复精力再云游寻奇。', 'rose');
+      return;
+    }
+    const regionPool = regionId
+      ? REGION_RANDOM_ENCOUNTERS.filter((e) => !e.regionHint || e.regionHint === regionId)
+      : REGION_RANDOM_ENCOUNTERS;
+    const pool = regionPool.length > 0 ? regionPool : REGION_RANDOM_ENCOUNTERS;
+    const lastId = typeof cur.worldFlags.last_encounter_id === 'string' ? cur.worldFlags.last_encounter_id : '';
+    const filtered = pool.length > 1 ? pool.filter((e) => e.id !== lastId) : pool;
+    const picked = filtered[Math.floor(Math.random() * filtered.length)] ?? pool[0];
+    if (!picked) return;
+
+    sfx.pageTurn();
+    set({
+      save: {
+        ...cur,
+        player: { ...cur.player, ap: Math.max(0, cur.player.ap - 1) },
+        worldFlags: { ...cur.worldFlags, last_encounter_id: picked.id },
+      },
+      activeRandomEncounter: picked,
+    });
+    get().saveToSlot('autosave');
+  },
+
   resolveRandomEncounter: (choiceIndex) => {
     const cur = get().save;
     const enc = get().activeRandomEncounter;
@@ -1161,8 +1192,16 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       };
     }
 
+    let nextInv = cur.inventory;
+    let addedItemLabel: string | null = null;
+    if (ch.itemId) {
+      const granted = grantInventoryItem(nextInv, ch.itemId, ch.itemCount ?? 1);
+      nextInv = granted.inventory;
+      addedItemLabel = granted.addedName;
+    }
+
     sfx.chimeReward();
-    const nextSave: XiuxianSaveState = {
+    const draft: XiuxianSaveState = {
       ...cur,
       player: {
         ...cur.player,
@@ -1170,11 +1209,17 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         cultivation: cur.player.cultivation + (ch.cultDelta ?? 0),
         mindset: clamp(cur.player.mindset + (ch.mindsetDelta ?? 0), 0, 100),
       },
+      inventory: nextInv,
       characters: nextChars,
+      worldFlags: { ...cur.worldFlags, last_encounter_id: enc.id },
     };
 
-    set({ save: nextSave, activeRandomEncounter: null });
-    get().pushToast(ch.resultText, 'jade');
+    const { next } = checkAndSyncQuest(draft);
+    set({ save: next, activeRandomEncounter: null });
+    get().pushToast(
+      addedItemLabel ? `${ch.resultText}（已收入纳戒：${addedItemLabel}）` : ch.resultText,
+      addedItemLabel ? 'gold' : 'jade',
+    );
     get().saveToSlot('autosave');
   },
 
@@ -2794,7 +2839,11 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     let giftItemName: string | undefined;
     if (giftItemId) {
       const slot = workingInventory.find((i) => i.itemId === giftItemId && i.count > 0);
-      if (!slot) return;
+      if (!slot) {
+        sfx.defeat();
+        get().pushToast('纳戒中已没有这件物品，无法赠予！', 'rose');
+        return;
+      }
       giftItemName = ITEM_CATALOG[giftItemId]?.name;
       workingInventory = workingInventory
         .map((i) => (i.itemId === giftItemId ? { ...i, count: i.count - 1 } : i))
@@ -2805,7 +2854,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       id: `p_${Date.now()}`,
       role: 'player' as const,
       content: giftItemName
-        ? `【赠礼：${giftItemName}】${message || `一点心意，请收下这件${giftItemName}。`}`
+        ? `【从纳戒赠礼：${giftItemName}】${message || `一点心意，请收下这件${giftItemName}。`}`
         : message,
       giftItemId,
       timestamp: Date.now(),
@@ -2845,18 +2894,9 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         replyText = extracted.narrative || raw.trim();
         parsed = extracted.state ?? {};
       } else {
-        const def = CHARACTER_DEFS[cid];
-        const isFav = giftItemId ? def.favoriteItems.includes(giftItemId) : false;
-        replyText = giftItemName
-          ? isFav
-            ? `“这件${giftItemName}你竟寻来了？……多谢，我很喜欢！”`
-            : `“有心了，这件${giftItemName}我便收下了。”`
-          : `“${def.name}收到你的折叠屏玉简消息啦！配置本地大模型后，我还能跟你无限实时飙戏哦！”`;
-        parsed = {
-          mood: giftItemName ? 'happy' : 'neutral',
-          relationDelta: giftItemName ? (isFav ? 12 : 6) : 4,
-          innerThought: '这个穿越来的家伙越来越有趣了。',
-        };
+        const offline = generateOfflineChatReply(withPlayerMsg, cid, message, giftItemId);
+        replyText = offline.replyText;
+        parsed = offline.parsed;
       }
     } catch (err) {
       if ((err as { code?: string })?.code === 'LLM_ABORTED') {
@@ -2872,17 +2912,52 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     if (!latest) return;
     const def = CHARACTER_DEFS[cid];
     const rt = latest.characters[cid];
+    const nextTurn = latest.meta.turnCount + 1;
 
     let giftBonus = 0;
     if (giftItemId) {
       if (def.favoriteItems.includes(giftItemId)) giftBonus = 6;
-      else if (def.dislikedItems.includes(giftItemId)) giftBonus = -4;
+      else if (def.dislikedItems.includes(giftItemId)) giftBonus = -2;
       else giftBonus = 2;
     }
 
-    const relDelta = clamp((parsed.relationDelta ?? 3) + giftBonus, -12, 18);
+    const perks = latest.player.destinyPerks ?? [];
+    const rawRelDelta = (parsed.relationDelta ?? 3) + giftBonus;
+    const boostedDelta =
+      giftItemId && rawRelDelta > 0 && perks.includes('perk_tanghulu')
+        ? Math.round(rawRelDelta * 1.3)
+        : rawRelDelta;
+    const relDelta = clamp(boostedDelta, -12, 20);
     const nextRel = clamp(rt.relation + relDelta, -100, 100);
     const mood = sanitizeMood(parsed.mood);
+
+    // 真实处理 NPC 聊天赠予物品 / 灵石，进入主角纳戒
+    const canGrant = latest.meta.turnCount - rt.lastGiftTurn >= 2 && (rt.relation >= 10 || nextRel >= 10);
+    let nextInventory = latest.inventory;
+    let nextStones = latest.player.spiritStones;
+    let nextLastGiftTurn = rt.lastGiftTurn;
+    let grantedItemText: string | undefined;
+    let grantedStones: number | undefined;
+
+    if (canGrant && parsed.grantItem?.itemId && ITEM_CATALOG[parsed.grantItem.itemId]) {
+      const granted = grantInventoryItem(
+        nextInventory,
+        parsed.grantItem.itemId,
+        parsed.grantItem.count ?? 1,
+      );
+      if (granted.addedName) {
+        nextInventory = granted.inventory;
+        grantedItemText = granted.addedName;
+        nextLastGiftTurn = nextTurn;
+      }
+    }
+
+    if (canGrant && typeof parsed.spiritStonesDelta === 'number' && parsed.spiritStonesDelta > 0) {
+      const safeStones = clamp(parsed.spiritStonesDelta, 1, 80);
+      nextStones += safeStones;
+      grantedStones = safeStones;
+      nextLastGiftTurn = nextTurn;
+    }
 
     const replyMsg = {
       id: `c_${Date.now()}`,
@@ -2890,11 +2965,20 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       content: replyText,
       mood,
       innerThought: parsed.innerThought?.trim() || undefined,
+      relationDelta: relDelta,
+      grantedItemText,
+      grantedStones,
       timestamp: Date.now(),
     };
 
     const draft: XiuxianSaveState = {
       ...latest,
+      meta: { ...latest.meta, turnCount: nextTurn, updatedAt: Date.now() },
+      player: {
+        ...latest.player,
+        spiritStones: nextStones,
+      },
+      inventory: nextInventory,
       factLedger: appendFactLedger(latest.factLedger, parsed.newFact),
       characters: {
         ...latest.characters,
@@ -2902,6 +2986,8 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
           ...rt,
           relation: nextRel,
           mood,
+          lastGiftTurn: nextLastGiftTurn,
+          impressionSummary: parsed.impressionUpdate?.trim() || rt.impressionSummary,
           chatHistory: [...rt.chatHistory, replyMsg],
         },
       },
@@ -2909,6 +2995,16 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
 
     const { next } = checkAndSyncQuest(draft);
     set({ save: next, chatLoading: false, chatStreamingText: '' });
+
+    const toastParts: string[] = [];
+    if (relDelta !== 0) toastParts.push(`${def.name}好感 ${relDelta > 0 ? '+' : ''}${relDelta}`);
+    if (grantedItemText) toastParts.push(`获得【${grantedItemText}】已收入纳戒`);
+    if (grantedStones) toastParts.push(`获得灵石 +${grantedStones}`);
+    if (toastParts.length > 0) {
+      if (relDelta > 0 || grantedItemText || grantedStones) sfx.chimeReward();
+      get().pushToast(toastParts.join(' · '), grantedItemText || grantedStones ? 'gold' : relDelta > 0 ? 'jade' : 'rose');
+    }
+
     await get().saveToSlot('autosave');
   },
 

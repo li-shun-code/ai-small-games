@@ -74,23 +74,26 @@ export function RightChatPanel() {
           }}
         >
           <Gift className="h-3.5 w-3.5" />
-          赠礼
+          纳戒赠礼 ({save.inventory.reduce((sum, i) => sum + i.count, 0)})
         </Button>
       </div>
 
-      {/* 赠礼选择条 */}
+      {/* 从纳戒真实点选赠礼选择条 */}
       {giftPickerOpen && (
         <div className="border-b border-primary/25 bg-primary/8 p-2.5">
           <p className="mb-1.5 text-[11px] text-amber-200">
-            从纳戒挑选一件物品赠予 {def.name}（投其所好可大幅增进关系或化解仇怨）：
+            点击纳戒中的真实物品赠予 {def.name}（将消耗纳戒库存并触发即时回信）：
           </p>
           {save.inventory.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground">纳戒暂无可赠物品。</p>
+            <p className="text-[11px] text-muted-foreground">
+              纳戒暂无可赠物品，可通过云游奇遇、坊市采购或在下方聊天向 {def.name} 讨要灵物。
+            </p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {save.inventory.map((slot) => {
                 const item = ITEM_CATALOG[slot.itemId];
                 if (!item) return null;
+                const isFav = def.favoriteItems.includes(item.id);
                 return (
                   <button
                     key={slot.itemId}
@@ -99,6 +102,7 @@ export function RightChatPanel() {
                     className="rounded-md border border-border bg-card px-2 py-1 text-[11px] hover:border-primary hover:text-primary cursor-pointer"
                   >
                     {item.name} ×{slot.count}
+                    {isFav ? ' ♥' : ''}
                   </button>
                 );
               })}
@@ -134,10 +138,32 @@ export function RightChatPanel() {
                   </p>
                 )}
               </div>
-              {!isPlayer && msg.mood && (
-                <Badge variant="secondary" className="mt-1 text-[9px] px-1.5 py-0">
-                  {MOOD_LABELS[msg.mood]}
-                </Badge>
+              {!isPlayer && (msg.mood || msg.relationDelta || msg.grantedItemText || msg.grantedStones) && (
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                  {msg.mood && (
+                    <Badge variant="secondary" className="px-1.5 py-0 text-[9px]">
+                      {MOOD_LABELS[msg.mood]}
+                    </Badge>
+                  )}
+                  {typeof msg.relationDelta === 'number' && msg.relationDelta !== 0 && (
+                    <Badge
+                      variant={msg.relationDelta > 0 ? 'jade' : 'destructive'}
+                      className="px-1.5 py-0 text-[9px]"
+                    >
+                      好感 {msg.relationDelta > 0 ? `+${msg.relationDelta}` : msg.relationDelta}
+                    </Badge>
+                  )}
+                  {msg.grantedItemText && (
+                    <Badge className="bg-amber-500/20 px-1.5 py-0 text-[9px] text-amber-200">
+                      ✦ 收入纳戒：{msg.grantedItemText}
+                    </Badge>
+                  )}
+                  {msg.grantedStones && msg.grantedStones > 0 && (
+                    <Badge className="bg-amber-500/20 px-1.5 py-0 text-[9px] text-amber-200">
+                      ✦ 灵石 +{msg.grantedStones}
+                    </Badge>
+                  )}
+                </div>
               )}
             </div>
           );
@@ -177,19 +203,45 @@ export function RightChatPanel() {
         <div ref={endRef} />
       </div>
 
-      {/* 输入栏 */}
-      <form onSubmit={handleSend} className="flex gap-2 border-t border-border/70 p-2.5">
-        <Input
-          value={input}
-          disabled={chatLoading}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={`向${def.name}传音（谈情、套话、求和或挑衅）...`}
-          className="h-8 flex-1 text-xs"
-        />
-        <Button type="submit" size="sm" className="h-8 px-3" disabled={chatLoading || !input.trim()}>
-          <Send className="h-3.5 w-3.5" />
-        </Button>
-      </form>
+      {/* 快捷传音提示条 + 输入栏 */}
+      <div className="border-t border-border/70 p-2.5">
+        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            disabled={chatLoading}
+            onClick={() => {
+              sfx.click();
+              sendCharacterChat(`${def.name}近来辛苦了，我一直挺挂念你的，有空一起喝杯灵茶吧！`);
+            }}
+            className="rounded-full border border-rose-400/35 bg-rose-500/10 px-2.5 py-0.5 text-[10px] text-rose-200 hover:bg-rose-500/20 cursor-pointer disabled:opacity-50"
+          >
+            ♥ 寒暄夸奖（加好感）
+          </button>
+          <button
+            type="button"
+            disabled={chatLoading}
+            onClick={() => {
+              sfx.click();
+              setInput(`手头有点紧，${def.name}能匀我一颗灵丹或灵物放纳戒备用吗？`);
+            }}
+            className="rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 text-[10px] text-amber-200 hover:bg-amber-500/20 cursor-pointer disabled:opacity-50"
+          >
+            ✦ 讨要灵物/丹药
+          </button>
+        </div>
+        <form onSubmit={handleSend} className="flex gap-2">
+          <Input
+            value={input}
+            disabled={chatLoading}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={`向${def.name}传音（聊天可加好感，也能讨要丹药/灵物入纳戒）...`}
+            className="h-8 flex-1 text-xs"
+          />
+          <Button type="submit" size="sm" className="h-8 px-3" disabled={chatLoading || !input.trim()}>
+            <Send className="h-3.5 w-3.5" />
+          </Button>
+        </form>
+      </div>
     </aside>
   );
 }

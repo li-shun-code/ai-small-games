@@ -40,7 +40,11 @@ import {
   executeCombatSkill,
   pickEnemySkill,
 } from '../src/games/wendao-hongchen/engine/combatEngine';
-import { attemptBreakthrough } from '../src/games/wendao-hongchen/engine/eventDirector';
+import {
+  attemptBreakthrough,
+  generateOfflineChatReply,
+  grantInventoryItem,
+} from '../src/games/wendao-hongchen/engine/eventDirector';
 import type { CharacterId, XiuxianSaveState } from '../src/games/wendao-hongchen/types';
 
 // 仅剩余 2 个动图尚未生成（其余全部场景/立绘/灵宠/扩展底图均已落盘校验）
@@ -173,7 +177,14 @@ runTest('12 步主线配置与6大势力/19场景/7红颜/21羁绊/16妖兽/17�
   assert.equal(TOURNAMENT_ROUNDS.length, 3, '九霄天骄大比应为 3 轮');
   assert.equal(AUCTION_LOTS.length, 4, '珍宝阁拍卖行拍品应为 4 件');
   assert.equal(JIANGHU_NEWS_POOL.length, 8, '九霄玉简热搜榜应为 8 条');
-  assert.equal(REGION_RANDOM_ENCOUNTERS.length, 6, '跨宗门随机奇遇应为 6 个');
+  assert.ok(REGION_RANDOM_ENCOUNTERS.length >= 14, `跨宗门随机奇遇应不少于 14 个（当前 ${REGION_RANDOM_ENCOUNTERS.length}）`);
+  for (const enc of REGION_RANDOM_ENCOUNTERS) {
+    for (const ch of enc.choices) {
+      if (ch.itemId) {
+        assert.ok(ITEM_CATALOG[ch.itemId], `奇遇「${enc.title}」掉落道具不存在: ${ch.itemId}`);
+      }
+    }
+  }
 
   // 第 11 步（index 10）应为 7 位红颜配置专属誓约剧情
   const oathStep = MAIN_QUEST_STEPS[10];
@@ -643,9 +654,43 @@ async function runAsyncTests() {
   }
 }
 
+// 10. 聊天加好感、向NPC要东西真实入纳戒、纳戒赠礼扣减与奇遇道具掉落回归校验
+runTest('聊天加好感、聊天向NPC讨要灵物/灵石真实入纳戒与奇遇掉落校验', () => {
+  const save = makeTestSave();
+  save.characters.jiang_zhiwei.relation = 22;
+  save.characters.jiang_zhiwei.lastGiftTurn = -5;
+
+  // 1) 普通/夸奖聊天应提升好感度
+  const chatPraise = generateOfflineChatReply(save, 'jiang_zhiwei', '师姐辛苦了，你泡的茶真好喝，我一直很喜欢！');
+  assert.ok((chatPraise.parsed.relationDelta ?? 0) >= 4, '夸奖聊天应显著增加好感度');
+
+  // 2) 通过聊天向 NPC 讨要丹药/灵物，应返回合法 grantItem 并真实进入纳戒
+  const chatAsk = generateOfflineChatReply(save, 'jiang_zhiwei', '手头紧，能给我一颗星露凝气丹放纳戒吗？');
+  assert.ok(chatAsk.parsed.grantItem?.itemId, '好感达标且不在冷却时，向 NPC 讨要灵物应返回 grantItem');
+  const beforeCount = save.inventory.find((i) => i.itemId === chatAsk.parsed.grantItem!.itemId)?.count ?? 0;
+  const granted = grantInventoryItem(
+    save.inventory,
+    chatAsk.parsed.grantItem!.itemId,
+    chatAsk.parsed.grantItem!.count ?? 1,
+  );
+  const afterCount = granted.inventory.find((i) => i.itemId === chatAsk.parsed.grantItem!.itemId)?.count ?? 0;
+  assert.equal(afterCount, beforeCount + (chatAsk.parsed.grantItem!.count ?? 1), 'NPC 聊天赠予物品必须真实增加到纳戒库存');
+
+  // 3) 向 NPC 讨要灵石应返回正数 spiritStonesDelta
+  save.characters.xie_fuguang.relation = 30;
+  const chatAskStonesOk = generateOfflineChatReply(save, 'xie_fuguang', '最近缺灵石，能赞助点盘缠吗？');
+  assert.ok((chatAskStonesOk.parsed.spiritStonesDelta ?? 0) >= 20, '好感达标时向 NPC 讨要灵石应返回真实灵石数量');
+
+  // 4) 奇遇应覆盖全部 6 大势力并包含真实物品掉落
+  const coveredRegions = new Set(REGION_RANDOM_ENCOUNTERS.map((e) => e.regionHint).filter(Boolean));
+  assert.equal(coveredRegions.size, 6, '跨宗门奇遇应覆盖全部 6 大地域');
+  const dropCount = REGION_RANDOM_ENCOUNTERS.filter((e) => e.choices.some((c) => Boolean(c.itemId))).length;
+  assert.ok(dropCount >= 12, `至少应有 12 个奇遇支持真实物品掉落入纳戒（当前 ${dropCount}）`);
+});
+
 runAsyncTests().then(() => {
   if (process.exitCode && process.exitCode !== 0) {
     process.exit(process.exitCode);
   }
-  console.log('\n🎉 全部主线剧情、战斗守卫与多版本存档回归测试通过！');
+  console.log('\n🎉 全部主线剧情、战斗守卫、聊天纳戒奇遇与多版本存档回归测试通过！');
 });

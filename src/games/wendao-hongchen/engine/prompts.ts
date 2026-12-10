@@ -104,10 +104,10 @@ export function buildCharacterChatMessages(
   const runtime = state.characters[characterId];
   const stage = getRelationStageLabel(runtime.relation, def.isRomance, runtime.daoCompanion).label;
   const giftItem = giftItemId ? ITEM_CATALOG[giftItemId] : null;
-  const canGiftBack = state.meta.turnCount - runtime.lastGiftTurn >= 3 && runtime.relation >= 20;
+  const canGiftBack = state.meta.turnCount - runtime.lastGiftTurn >= 2 && runtime.relation >= 10;
 
   const itemWhitelist = Object.values(ITEM_CATALOG)
-    .filter((it) => it.rarity !== 'epic' || runtime.relation >= 60)
+    .filter((it) => it.rarity !== 'epic' || runtime.relation >= 40)
     .map((it) => `${it.id}(${it.name})`)
     .join('、');
 
@@ -120,16 +120,18 @@ export function buildCharacterChatMessages(
 - 若关系为正（好友/知己/倾心/道侣）：随阶段逐步展现关怀、打趣、信任或独有的深情。
 【世界已发生的硬事实（不可遗忘）】
 ${state.factLedger.slice(-8).map((f, i) => `${i + 1}. ${f}`).join('\n') || '刚结识不久。'}
-${giftItem ? `\n【本条传音附带赠礼】主角刚刚送给你一件「${giftItem.name}」（${giftItem.desc}）。这是你${def.favoriteItems.includes(giftItem.id) ? '非常喜爱' : def.dislikedItems.includes(giftItem.id) ? '不太喜欢' : '觉得颇为实用'}的物件，请务必在回复中作出贴合人设的反应！` : ''}
+${giftItem ? `\n【本条传音附带赠礼】主角刚刚从纳戒中取出一件「${giftItem.name}」（${giftItem.desc}）送给你。这是你${def.favoriteItems.includes(giftItem.id) ? '非常喜爱' : def.dislikedItems.includes(giftItem.id) ? '不太喜欢' : '觉得颇为实用'}的物件，请务必在回复中作出贴合人设的反应！` : ''}
 
 【回复规则】
 1. 用第一人称自然口语回复，60~150 字，有温度与画面感，可带少量动作神态描写，绝不跳戏提及自己是 AI。
-2. 若主角表现讨喜、帮了大忙或关系融洽，${canGiftBack ? `你可以顺手回赠一件小礼物（仅限白名单：${itemWhitelist}）` : '本轮暂不回赠物品（grantItem 填 null）'}。
-3. 回复正文结束后，末尾必须附带状态块：
+2. 聊天即可提升好感（relationDelta 依据对话氛围给 2~8，冒犯则可给负值）。
+3. **支持主角通过聊天向你讨要物品或灵石**：若主角开口讨要丹药、灵物或灵石，或你觉得关系融洽想回赠礼物，${canGiftBack ? `你可以真实赠予主角一件物品（grantItem 仅限白名单：${itemWhitelist}），或资助 20~60 灵石（spiritStonesDelta），这些都会真实进入主角纳戒！` : '本轮因关系尚浅或刚送过礼物暂不赠予（grantItem 填 null，spiritStonesDelta 填 0），请用符合人设的语气婉拒并提醒多聊天增进感情。'}
+4. 回复正文结束后，末尾必须附带状态块：
 ${CHAT_STATE_START}
 {
   "mood": "happy",
-  "relationDelta": 3,
+  "relationDelta": 4,
+  "spiritStonesDelta": 0,
   "innerThought": "一句未说出口的真实内心独白（20字内）",
   "impressionUpdate": "",
   "newFact": "",
