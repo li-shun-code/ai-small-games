@@ -1,0 +1,178 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --background: #0b0f19;
+  --foreground: #f1efe9;
+  --card: #121826;
+  --card-foreground: #f1efe9;
+  --popover: #141b2d;
+  --popover-foreground: #f1efe9;
+  --primary: #d4a853;
+  --primary-foreground: #141008;
+  --secondary: #1e2738;
+  --secondary-foreground: #e5e2d8;
+  --muted: #182032;
+  --muted-foreground: #94a3b8;
+  --accent: #222d44;
+  --accent-foreground: #f8fafc;
+  --destructive: #dc4c4c;
+  --destructive-foreground: #fff5f5;
+  --border: rgba(212, 168, 83, 0.18);
+  --input: rgba(212, 168, 83, 0.22);
+  --ring: #d4a853;
+  --radius: 0.625rem;
+}
+
+/* 《问道红尘》古风星海主题 */
+.theme-xianxia {
+  --background: #0d111a;
+  --foreground: #f4efe6;
+  --card: #131926;
+  --card-foreground: #f4efe6;
+  --primary: #d8ad58;
+  --primary-foreground: #161108;
+  --border: rgba(216, 173, 88, 0.22);
+}
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.font-serif-cn {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+}
+
+/* 柔和古风滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(216, 173, 88, 0.24);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(216, 173, 88, 0.45);
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes hitShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-3px); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4s ease-in-out infinite;
+}
+
+.animate-hit-shake {
+  animation: hitShake 0.35s ease-in-out;
+}
+
+@keyframes lungeUp {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-14px) scale(1.03); }
+}
+
+@keyframes lungeDown {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(14px) scale(1.03); }
+}
+
+@keyframes slashArc {
+  0% { opacity: 0; transform: scale(0.4) rotate(-32deg); }
+  35% { opacity: 1; transform: scale(1.15) rotate(-18deg); }
+  100% { opacity: 0; transform: scale(1.35) rotate(-8deg); }
+}
+
+@keyframes skillBannerPop {
+  0% { opacity: 0; transform: translate(-50%, -40%) scale(0.86); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -58%) scale(0.96); }
+}
+
+@keyframes shockwaveRing {
+  0% { opacity: 0.9; transform: scale(0.35); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+
+@keyframes healPulse {
+  0% { opacity: 0.85; box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.75); }
+  100% { opacity: 0; box-shadow: 0 0 0 18px rgba(52, 211, 153, 0); }
+}
+
+@keyframes flameFlash {
+  0% { opacity: 0; transform: scale(0.75); }
+  35% { opacity: 0.95; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+
+.animate-lunge-up {
+  animation: lungeUp 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-lunge-down {
+  animation: lungeDown 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-slash-arc {
+  animation: slashArc 0.42s ease-out forwards;
+}
+
+.animate-skill-banner {
+  animation: skillBannerPop 0.95s ease-out forwards;
+}
+
+.animate-shockwave {
+  animation: shockwaveRing 0.65s ease-out forwards;
+}
+
+.animate-heal-pulse {
+  animation: healPulse 0.65s ease-out forwards;
+}
+
+.animate-flame-flash {
+  animation: flameFlash 0.55s ease-out forwards;
+}

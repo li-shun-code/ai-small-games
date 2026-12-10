@@ -1,0 +1,195 @@
+import { useEffect, useRef, useState } from 'react';
+import { Gift, MessageSquareHeart, Send, Sparkles, Square, AlertCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { sfx } from '@/core/sfx';
+import { CHARACTER_DEFS, MOOD_LABELS } from '../data/characters';
+import { ITEM_CATALOG } from '../data/items';
+import { getRelationStageLabel } from '../data/world';
+import { useXiuxianStore } from '../store/useXiuxianStore';
+
+export function RightChatPanel() {
+  const save = useXiuxianStore((s) => s.save);
+  const selectedChatChar = useXiuxianStore((s) => s.selectedChatChar);
+  const chatStreamingText = useXiuxianStore((s) => s.chatStreamingText);
+  const chatLoading = useXiuxianStore((s) => s.chatLoading);
+  const chatError = useXiuxianStore((s) => s.chatError);
+  const sendCharacterChat = useXiuxianStore((s) => s.sendCharacterChat);
+  const abortChat = useXiuxianStore((s) => s.abortChat);
+
+  const [input, setInput] = useState('');
+  const [giftPickerOpen, setGiftPickerOpen] = useState(false);
+  const endRef = useRef<HTMLDivElement | null>(null);
+
+  const rt = save?.characters[selectedChatChar];
+  const def = CHARACTER_DEFS[selectedChatChar];
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [rt?.chatHistory.length, chatStreamingText, selectedChatChar]);
+
+  if (!save || !rt) return null;
+
+  const stage = getRelationStageLabel(rt.relation, def.isRomance, rt.daoCompanion);
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim() || chatLoading) return;
+    const text = input;
+    setInput('');
+    sendCharacterChat(text);
+  };
+
+  const handleSendGift = (itemId: string) => {
+    setGiftPickerOpen(false);
+    const note = input.trim();
+    setInput('');
+    sendCharacterChat(note, itemId);
+  };
+
+  return (
+    <aside className="flex h-full min-h-[500px] flex-col rounded-xl border border-border/80 bg-card/85">
+      {/* 顶栏 */}
+      <div className="flex items-center justify-between border-b border-border/70 px-3.5 py-2.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <MessageSquareHeart className="h-4 w-4 shrink-0 text-primary" />
+          <div className="truncate">
+            <p className="truncate font-serif-cn text-sm font-semibold text-foreground">
+              传音玉简 · {def.name}
+            </p>
+            <p className="truncate text-[10px] text-muted-foreground">
+              {stage.label} ({rt.relation}) · 心绪：{MOOD_LABELS[rt.mood]}
+            </p>
+          </div>
+        </div>
+        <Button
+          size="sm"
+          variant={giftPickerOpen ? 'default' : 'outline'}
+          className="h-7 gap-1 px-2.5 text-xs"
+          disabled={chatLoading}
+          onClick={() => {
+            sfx.click();
+            setGiftPickerOpen((v) => !v);
+          }}
+        >
+          <Gift className="h-3.5 w-3.5" />
+          赠礼
+        </Button>
+      </div>
+
+      {/* 赠礼选择条 */}
+      {giftPickerOpen && (
+        <div className="border-b border-primary/25 bg-primary/8 p-2.5">
+          <p className="mb-1.5 text-[11px] text-amber-200">
+            从纳戒挑选一件物品赠予 {def.name}（投其所好可大幅增进关系或化解仇怨）：
+          </p>
+          {save.inventory.length === 0 ? (
+            <p className="text-[11px] text-muted-foreground">纳戒暂无可赠物品。</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {save.inventory.map((slot) => {
+                const item = ITEM_CATALOG[slot.itemId];
+                if (!item) return null;
+                return (
+                  <button
+                    key={slot.itemId}
+                    type="button"
+                    onClick={() => handleSendGift(slot.itemId)}
+                    className="rounded-md border border-border bg-card px-2 py-1 text-[11px] hover:border-primary hover:text-primary cursor-pointer"
+                  >
+                    {item.name} ×{slot.count}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 消息流 */}
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+        {rt.chatHistory.map((msg) => {
+          if (msg.role === 'system') {
+            return (
+              <p key={msg.id} className="text-center text-[11px] text-muted-foreground">
+                {msg.content}
+              </p>
+            );
+          }
+          const isPlayer = msg.role === 'player';
+          return (
+            <div key={msg.id} className={`flex flex-col ${isPlayer ? 'items-end' : 'items-start'}`}>
+              <div
+                className={`max-w-[88%] rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                  isPlayer
+                    ? 'bg-primary/20 text-foreground border border-primary/30'
+                    : 'bg-secondary/70 text-foreground border border-border/70'
+                }`}
+              >
+                <p className="whitespace-pre-wrap">{msg.content}</p>
+                {!isPlayer && msg.innerThought && rt.relation >= 25 && (
+                  <p className="mt-1.5 border-t border-white/10 pt-1 text-[10px] italic text-amber-300/80">
+                    （心声：{msg.innerThought}）
+                  </p>
+                )}
+              </div>
+              {!isPlayer && msg.mood && (
+                <Badge variant="secondary" className="mt-1 text-[9px] px-1.5 py-0">
+                  {MOOD_LABELS[msg.mood]}
+                </Badge>
+              )}
+            </div>
+          );
+        })}
+
+        {chatLoading && (
+          <div className="flex flex-col items-start">
+            <div className="max-w-[88%] rounded-xl border border-primary/35 bg-primary/10 px-3 py-2 text-xs">
+              <div className="mb-1 flex items-center justify-between gap-3 text-[10px] text-primary">
+                <span className="flex items-center gap-1">
+                  <Sparkles className="h-3 w-3 animate-spin" />
+                  {def.name}正在回信...
+                </span>
+                <button
+                  type="button"
+                  onClick={abortChat}
+                  className="flex items-center gap-0.5 text-muted-foreground hover:text-red-300 cursor-pointer"
+                >
+                  <Square className="h-2.5 w-2.5" />
+                  停
+                </button>
+              </div>
+              <p className="whitespace-pre-wrap leading-relaxed">
+                {chatStreamingText || '玉简微光流转中……'}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {chatError && (
+          <div className="flex items-start gap-1.5 rounded-lg border border-red-500/35 bg-red-500/10 p-2.5 text-[11px] text-red-200">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+            <span>{chatError}</span>
+          </div>
+        )}
+
+        <div ref={endRef} />
+      </div>
+
+      {/* 输入栏 */}
+      <form onSubmit={handleSend} className="flex gap-2 border-t border-border/70 p-2.5">
+        <Input
+          value={input}
+          disabled={chatLoading}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={`向${def.name}传音（谈情、套话、求和或挑衅）...`}
+          className="h-8 flex-1 text-xs"
+        />
+        <Button type="submit" size="sm" className="h-8 px-3" disabled={chatLoading || !input.trim()}>
+          <Send className="h-3.5 w-3.5" />
+        </Button>
+      </form>
+    </aside>
+  );
+}
