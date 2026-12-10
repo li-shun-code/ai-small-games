@@ -457,6 +457,87 @@ runTest('旁白/内心独白均已标记 hidePortrait 且支持故事线节点�
   assert.ok(hiddenCount >= 5, `应至少有 5 处旁白/独白隐藏头像（实际 ${hiddenCount} 处）`);
 });
 
+// 6. 剧本深度、过场 CG 引用与全外域妖兽战斗入口回归校验
+runTest('剧本节拍深度、过场 CG 槽位及全部外域妖兽战斗可进入且可结算', () => {
+  let totalBeats = 0;
+  for (const step of MAIN_QUEST_STEPS) {
+    assert.ok(step.introBeats.length >= 4, `主线「${step.title}」开场对白不应少于 4 拍`);
+    assert.ok(step.turnInBeats.length >= 5, `主线「${step.title}」交付对白不应少于 5 拍`);
+    totalBeats += step.introBeats.length + step.turnInBeats.length;
+    if (step.cutsceneId) {
+      assert.ok(
+        VIDEO_CUTSCENES[step.cutsceneId],
+        `主线「${step.title}」引用的过场 CG 不存在: ${step.cutsceneId}`,
+      );
+    }
+  }
+  assert.ok(totalBeats >= 150, `12 步主线总对白节拍应不少于 150 拍（当前 ${totalBeats} 拍）`);
+
+  const threeStageBonds = STORY_EVENTS.filter((e) => /^bond_[a-z]+_0[123]$/.test(e.id));
+  assert.equal(threeStageBonds.length, 21, '21 个红颜羁绊事件必须全部存在');
+  for (const ev of threeStageBonds) {
+    assert.ok(
+      ev.offlineNarrative.length >= 60,
+      `羁绊事件 ${ev.id}「${ev.title}」剧情文本过短（当前 ${ev.offlineNarrative.length} 字）`,
+    );
+  }
+
+  const wildScenes = MAP_SCENES.filter((s) => Boolean(s.wildEncounterId));
+  assert.ok(wildScenes.length >= 4, '外域妖地至少应有 4 个可进入的野外妖兽战斗点');
+  for (const sc of wildScenes) {
+    const enc = COMBAT_ENCOUNTERS[sc.wildEncounterId!];
+    assert.ok(enc, `外域场景 ${sc.id} 绑定的战斗关卡不存在: ${sc.wildEncounterId}`);
+    const testSave = makeTestSave();
+    testSave.player.realmIndex = Math.max(0, enc.recommendedRealm);
+    let battle = createCombatBattle(testSave, enc, ['shen_yanqiu', 'jiang_zhiwei']);
+    let guard = 0;
+    while (battle.status === 'ongoing' && guard < 120) {
+      const actor = battle.units.find((u) => u.uid === battle.activeUnitUid)!;
+      if (actor.side === 'ally') {
+        const target = battle.units.find((u) => u.side === 'enemy' && u.alive);
+        const affordable = actor.skills.filter((s) => battle.spiritFire >= s.fireCost);
+        const skill = affordable[affordable.length - 1] ?? actor.skills[0];
+        battle = executeCombatSkill(battle, skill, target?.uid).next;
+      } else {
+        const target = battle.units.find((u) => u.side === 'ally' && u.alive);
+        battle = executeCombatSkill(battle, pickEnemySkill(actor), target?.uid).next;
+      }
+      guard += 1;
+    }
+    assert.ok(
+      battle.status === 'victory' || battle.status === 'defeat',
+      `外域战斗 ${enc.id} 未在有限回合内结束`,
+    );
+  }
+});
+
+// 7. 移动端适配、层叠上下文与全身立绘 UI 回归静态检查
+runTest('UI 布局静态回归检查：无 z-10 遮挡陷阱、移动端不裁切且舞台展示全身立绘', () => {
+  const uiDir = path.resolve(process.cwd(), 'src/games/wendao-hongchen');
+  const gamePage = fs.readFileSync(path.join(uiDir, 'WendaoGamePage.tsx'), 'utf8');
+  const stage = fs.readFileSync(path.join(uiDir, 'components/SceneInteractiveStage.tsx'), 'utf8');
+  const portrait = fs.readFileSync(path.join(uiDir, 'components/CharacterPortrait.tsx'), 'utf8');
+  const combatModal = fs.readFileSync(path.join(uiDir, 'components/OnmyojiCombatModal.tsx'), 'utf8');
+
+  const mainTagMatch = gamePage.match(/<main\b[^>]*>/);
+  assert.ok(mainTagMatch, 'WendaoGamePage.tsx 必须包含 <main> 元素');
+  assert.ok(
+    !mainTagMatch[0].includes('z-10'),
+    '<main> 不得携带 z-10，否则会形成层叠上下文陷阱遮挡弹窗与战斗入口',
+  );
+  assert.ok(gamePage.includes('overflow-x-hidden'), 'WendaoGamePage.tsx 应使用 overflow-x-hidden 防止移动端横向溢出');
+  assert.ok(gamePage.includes('min-h-[100dvh]'), 'WendaoGamePage.tsx 应使用 min-h-[100dvh] 适配移动端动态视口');
+
+  assert.ok(portrait.includes('fullbody'), 'CharacterPortrait.tsx 必须支持 fullbody 展示模式');
+  assert.ok(portrait.includes('object-contain object-bottom'), 'CharacterPortrait.tsx 全身模式必须使用 object-contain object-bottom 完整呈现建模');
+  assert.ok(stage.includes('variant="fullbody"'), 'SceneInteractiveStage.tsx 必须在舞台渲染 variant="fullbody" 全身立绘');
+  assert.ok(stage.includes('max-h-[88dvh]'), 'SceneInteractiveStage.tsx 弹窗必须限制 max-h-[88dvh] 防止移动端溢出');
+  assert.ok(stage.includes('overflow-y-auto'), 'SceneInteractiveStage.tsx 弹窗必须支持 overflow-y-auto 滚动');
+
+  assert.ok(combatModal.includes('overflow-y-auto'), 'OnmyojiCombatModal.tsx 必须支持 overflow-y-auto 防止移动端技能栏或战场被裁切');
+  assert.ok(combatModal.includes('sm:flex-row'), 'OnmyojiCombatModal.tsx 中央战场应支持移动端竖排与桌面端横排自适应');
+});
+
 if (process.exitCode && process.exitCode !== 0) {
   process.exit(process.exitCode);
 }

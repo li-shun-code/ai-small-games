@@ -436,8 +436,22 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         </div>
       </div>
 
-      {/* 留白让 16:9 仙侠实景画卷完整呼吸呈现 */}
-      <div className="pointer-events-none flex-1" />
+      {/* 舞台全身立绘展示区：让玩家完整看到角色从头到脚的造型建模 */}
+      <div className="pointer-events-none flex flex-1 items-end justify-center pt-2">
+        {shouldShowPortrait && (
+          <CharacterPortrait
+            variant="fullbody"
+            character={activeCharDef}
+            mood={displayMood}
+            outfitId={effectiveOutfitId}
+            preferExpression={false}
+            animateMotion={true}
+            showMoodBadge={false}
+            showCaption={false}
+            className="mx-auto h-[34dvh] max-h-[480px] w-full max-w-sm sm:h-[46dvh]"
+          />
+        )}
+      </div>
 
       {/* 底部电影级 Galgame 对话与引导操作区 */}
       <div className="relative z-20 mx-auto w-full max-w-4xl space-y-2.5">
@@ -447,11 +461,11 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
               advanceStoryBeat();
             }
           }}
-          className={`rounded-2xl border border-amber-400/45 bg-[#090e1b]/92 p-4 shadow-[0_12px_45px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:p-5 ${
+          className={`rounded-2xl border border-amber-400/45 bg-[#090e1b]/92 p-3 shadow-[0_12px_45px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:p-5 ${
             isPlayingBeats && !isAtIntroChoiceStep ? 'cursor-pointer hover:border-amber-300' : ''
           }`}
         >
-          <div className="flex items-start gap-3.5 sm:gap-4">
+          <div className="flex items-start gap-2.5 sm:gap-4">
             {shouldShowPortrait && (
               <CharacterPortrait
                 character={activeCharDef}
@@ -461,14 +475,14 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                 animateMotion={false}
                 showMoodBadge={true}
                 showCaption={false}
-                className="h-20 w-20 shrink-0 rounded-2xl border border-amber-300/45 shadow-lg sm:h-24 sm:w-24"
+                className="h-14 w-14 shrink-0 rounded-2xl border border-amber-300/45 shadow-lg sm:h-20 sm:w-20"
               />
             )}
 
             <div className="min-w-0 flex-1">
-              <div className="mb-2 flex items-center justify-between gap-2 border-b border-amber-400/15 pb-2">
+              <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-amber-400/15 pb-1.5 sm:mb-2 sm:pb-2">
                 <div className="flex items-center gap-2">
-                  <span className="rounded-md border border-amber-300/50 bg-gradient-to-r from-amber-500/25 to-amber-300/10 px-3 py-0.5 font-serif-cn text-sm font-bold text-amber-200">
+                  <span className="rounded-md border border-amber-300/50 bg-gradient-to-r from-amber-500/25 to-amber-300/10 px-2.5 py-0.5 font-serif-cn text-xs font-bold text-amber-200 sm:px-3 sm:text-sm">
                     {displaySpeakerName}
                   </span>
                   {replayQuestIndex !== null && (
@@ -498,7 +512,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                 )}
               </div>
 
-              <div className="min-h-[64px] max-h-[150px] overflow-y-auto font-serif-cn text-[16px] leading-8 tracking-wide text-amber-50/95">
+              <div className="min-h-[56px] max-h-[140px] overflow-y-auto font-serif-cn text-sm leading-7 tracking-wide text-amber-50/95 sm:text-[16px] sm:leading-8">
                 <p className="whitespace-pre-wrap">
                   {displayContent}
                   {storyLoading && (
@@ -750,7 +764,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-2xl border border-amber-400/45 bg-[#0b101e] p-5 shadow-2xl"
+            className="max-h-[88dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-amber-400/45 bg-[#0b101e] p-4 shadow-2xl sm:p-5"
           >
             <div className="mb-4 flex items-center justify-between border-b border-amber-400/20 pb-3">
               <div className="flex items-center gap-2">
@@ -825,7 +839,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-rose-400/45 bg-[#0b101e] p-5 shadow-2xl"
+            className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-rose-400/45 bg-[#0b101e] p-4 shadow-2xl sm:p-5"
           >
             <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2.5">
               <h3 className="font-serif-cn text-base font-bold text-rose-200">
@@ -889,7 +903,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-2xl border border-amber-400/45 bg-[#0b101e] p-5 shadow-2xl"
+            className="flex max-h-[88dvh] w-full max-w-4xl flex-col rounded-2xl border border-amber-400/45 bg-[#0b101e] p-4 shadow-2xl sm:p-5"
           >
             <div className="mb-4 flex items-center justify-between border-b border-amber-400/20 pb-3">
               <div className="flex items-center gap-2">
@@ -1021,7 +1035,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-2xl border-2 border-rose-400/55 bg-[#0b101e] p-5 shadow-[0_0_40px_rgba(244,63,94,0.3)]"
+            className="max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-2xl border-2 border-rose-400/55 bg-[#0b101e] p-4 shadow-[0_0_40px_rgba(244,63,94,0.3)] sm:p-5"
           >
             <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">

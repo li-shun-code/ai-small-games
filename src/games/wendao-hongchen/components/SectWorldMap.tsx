@@ -132,7 +132,7 @@ export function SectWorldMap({ onOpenStoryFlow }: Props) {
   }
 
   return (
-    <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-between px-4 py-4 sm:px-6">
+    <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-between px-3 py-3 sm:px-6 sm:py-4">
       {/* 顶部舆图标题栏 + 当前坐标 + 主线指引 */}
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>

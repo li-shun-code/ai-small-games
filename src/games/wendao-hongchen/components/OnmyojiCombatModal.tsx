@@ -120,7 +120,7 @@ export function OnmyojiCombatModal() {
 
         <div
           className={`relative overflow-hidden rounded-2xl border-2 transition-all ${
-            isBoss ? 'h-52 w-44 sm:h-60 sm:w-52' : 'h-40 w-32 sm:h-48 sm:w-36'
+            isBoss ? 'h-32 w-28 sm:h-60 sm:w-52' : 'h-28 w-24 sm:h-48 sm:w-36'
           } ${
             isActive
               ? 'border-amber-300 shadow-[0_0_28px_rgba(251,191,36,0.55)] ring-2 ring-amber-300/60 scale-[1.03]'
@@ -222,7 +222,7 @@ export function OnmyojiCombatModal() {
       />
 
       {/* 顶部战场标题栏 + 自动战斗/2x加速开关 */}
-      <header className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/20 bg-black/50 px-5 py-3 backdrop-blur-md">
+      <header className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/20 bg-black/50 px-3 py-2 backdrop-blur-md sm:px-5 sm:py-3">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-full border border-amber-400/50 bg-amber-500/15 text-amber-300">
             <Swords className="h-5 w-5" />
@@ -275,7 +275,7 @@ export function OnmyojiCombatModal() {
       {/* 中央主战场舞台 + 60fps Canvas 招式弹道层 + 阴阳师右侧垂直滑轨行动条 */}
       <div
         key={isHeavyCast ? `shake_${cast?.id}` : 'steady'}
-        className={`relative z-10 flex flex-1 items-center justify-between overflow-hidden px-4 py-4 sm:px-10 ${
+        className={`relative z-10 flex flex-1 flex-col items-center justify-between gap-2 overflow-y-auto px-2 py-2 sm:flex-row sm:gap-4 sm:px-10 sm:py-4 ${
           isHeavyCast ? 'animate-hit-shake' : ''
         }`}
       >
@@ -339,7 +339,7 @@ export function OnmyojiCombatModal() {
       </div>
 
       {/* 底部阴阳师式星火祭坛 & 雕花技能栏 */}
-      <footer className="relative z-20 border-t border-amber-400/25 bg-[#090e1b]/95 px-4 py-3.5 backdrop-blur-lg sm:px-8">
+      <footer className="relative z-20 max-h-[38dvh] overflow-y-auto border-t border-amber-400/25 bg-[#090e1b]/95 px-3 py-2.5 backdrop-blur-lg sm:px-8 sm:py-3.5">
         {battle.status === 'ongoing' ? (
           <div className="mx-auto flex max-w-6xl flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-4 rounded-xl border border-sky-400/25 bg-sky-950/30 px-4 py-2.5">

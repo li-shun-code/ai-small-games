@@ -134,7 +134,7 @@ export default function WendaoGamePage() {
 
   if (!save) {
     return (
-      <div className="theme-xianxia relative min-h-screen overflow-hidden bg-background text-foreground">
+      <div className="theme-xianxia relative min-h-[100dvh] overflow-x-hidden bg-background text-foreground">
         <SceneCanvasBackdrop location="太素星台" isTitleScreen={true} />
         <div className="relative z-10">
           <CharacterSetupModal />
@@ -144,7 +144,7 @@ export default function WendaoGamePage() {
   }
 
   return (
-    <div className="theme-xianxia relative flex min-h-screen flex-col overflow-hidden bg-background text-foreground">
+    <div className="theme-xianxia relative flex min-h-[100dvh] flex-col overflow-x-hidden bg-background text-foreground">
       {/* 全屏动态仙侠实景画布 */}
       <SceneCanvasBackdrop
         location={activeSceneId ? save.story.location : '太素星台'}
@@ -163,7 +163,7 @@ export default function WendaoGamePage() {
 
       {/* 顶部浮动古风通知条 */}
       {toast && (
-        <div className="pointer-events-none fixed left-1/2 top-18 z-50 -translate-x-1/2">
+        <div className="pointer-events-none fixed left-1/2 top-14 z-50 w-max max-w-[92vw] -translate-x-1/2 sm:top-18">
           <div
             className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-medium shadow-xl backdrop-blur-md ${
               toast.tone === 'jade'
@@ -179,8 +179,8 @@ export default function WendaoGamePage() {
         </div>
       )}
 
-      {/* 主区域：宗门实景大地图 ↔ 全屏影游场景无缝切换 */}
-      <main className="relative z-10 flex flex-1 flex-col">
+      {/* 主区域：移除 z-10 避免创建层叠上下文遮挡内部 fixed z-50 弹窗 */}
+      <main className="relative flex flex-1 flex-col">
         {activeSceneId ? (
           <SceneInteractiveStage
             onOpenChat={() => {

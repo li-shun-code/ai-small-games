@@ -11,6 +11,7 @@ interface Props {
   outfitId?: OutfitId;
   preferExpression?: boolean;
   animateMotion?: boolean;
+  variant?: 'card' | 'fullbody';
   className?: string;
   showMoodBadge?: boolean;
   showCaption?: boolean;
@@ -19,9 +20,10 @@ interface Props {
 
 /**
  * 真人动态立绘组件：
- * 1. 默认直接渲染由 6 格动作帧无缝溶帧拼接的单文件动态 WebP (`*_anim.webp`)，人物自然原地呼吸/微动，绝非轮播滑图！
- * 2. 切换剧情换装（星灯盛装 / 山海结契礼服）时展示对应超清换装剧照并叠加轻盈呼吸感微动。
- * 3. 若无对应动图（如普通 NPC），直接展示超清原图。
+ * 1. 支持 `card`（紧凑头像卡片）与 `fullbody`（舞台全身完整立绘，object-contain object-bottom 不裁剪头脚）。
+ * 2. 默认直接渲染由 6 格动作帧无缝溶帧拼接的单文件动态 WebP (`*_anim.webp`)，人物自然原地呼吸/微动，绝非轮播滑图！
+ * 3. 切换剧情换装（星灯盛装 / 山海结契礼服）时展示对应超清换装剧照。
+ * 4. 若无对应动图（如普通 NPC），直接展示超清原图。
  */
 export function CharacterPortrait({
   character,
@@ -29,6 +31,7 @@ export function CharacterPortrait({
   outfitId = 'default',
   preferExpression = false,
   animateMotion = false,
+  variant = 'card',
   className = 'h-64 w-full',
   showMoodBadge = true,
   showCaption = true,
@@ -66,24 +69,32 @@ export function CharacterPortrait({
   const effectivePortraitSrc = customPortrait || portraitUrl;
 
   const isCustomOutfit = outfitId !== 'default';
-  // 只要开启了动态模式且非换装状态，直接播放单文件无缝拼接动图 (*_anim.webp)
+  const isFullbody = variant === 'fullbody';
+  // fullbody 模式跳过 3x2 表情裁剪网格，优先展示完整全身立绘或动态立绘
   const useAnimatedWebp = Boolean(!isCustomOutfit && animateMotion && effectiveAnimSrc && !animFailed);
-  // 若仅需静态单帧情绪，无过渡滑动直接定位到对应帧（不再轮播滑动！）
   const useExprSheet = Boolean(
-    !isCustomOutfit && !useAnimatedWebp && preferExpression && effectiveExprSrc && !exprFailed,
+    !isFullbody && !isCustomOutfit && !useAnimatedWebp && preferExpression && effectiveExprSrc && !exprFailed,
   );
   const useStaticPortrait = Boolean(!useAnimatedWebp && !useExprSheet && effectivePortraitSrc && !imgFailed);
 
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border border-amber-400/25 bg-gradient-to-br ${character.accentGradient} ${className}`}
+      className={`relative overflow-hidden ${
+        isFullbody
+          ? 'rounded-none border-0 bg-transparent'
+          : `rounded-xl border border-amber-400/25 bg-gradient-to-br ${character.accentGradient}`
+      } ${className}`}
     >
       {useAnimatedWebp && effectiveAnimSrc ? (
         <img
           src={effectiveAnimSrc}
           alt={character.name}
           onError={() => setAnimFailed(true)}
-          className="h-full w-full object-cover object-top"
+          className={
+            isFullbody
+              ? 'h-full w-full object-contain object-bottom drop-shadow-[0_12px_32px_rgba(0,0,0,0.85)]'
+              : 'h-full w-full object-cover object-top'
+          }
         />
       ) : useExprSheet && effectiveExprSrc ? (
         <div
@@ -107,7 +118,11 @@ export function CharacterPortrait({
           alt={character.name}
           loading="lazy"
           onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover object-top"
+          className={
+            isFullbody
+              ? 'h-full w-full object-contain object-bottom drop-shadow-[0_12px_32px_rgba(0,0,0,0.85)]'
+              : 'h-full w-full object-cover object-top'
+          }
         />
       ) : (
         <XianxiaFallbackArt

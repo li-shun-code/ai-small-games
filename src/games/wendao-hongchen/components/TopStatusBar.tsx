@@ -73,7 +73,7 @@ export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio, onOpenSto
 
   return (
     <header className="relative z-30 border-b border-amber-400/20 bg-[#080d18]/80 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5">
+      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 sm:px-5 sm:py-2">
         {/* 左侧：极简修仙核心属性（境界/宗门阶位/修为/灵石/本旬精力） */}
         <div className="flex items-center gap-2.5">
           <Button
@@ -139,7 +139,7 @@ export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio, onOpenSto
         <button
           type="button"
           onClick={jumpToCurrentQuestTarget}
-          className={`flex max-w-xl items-center gap-2 rounded-full border px-3.5 py-1.5 text-left transition-all cursor-pointer ${
+          className={`order-last flex w-full items-center gap-2 rounded-full border px-3 py-1 text-left transition-all cursor-pointer sm:order-none sm:w-auto sm:max-w-xl sm:px-3.5 sm:py-1.5 ${
             q.stage === 'turnin'
               ? 'animate-pulse border-emerald-300 bg-emerald-950/75 text-emerald-100 shadow-[0_0_20px_rgba(52,211,153,0.45)]'
               : 'border-amber-400/50 bg-amber-500/12 text-amber-100 hover:border-amber-300 hover:bg-amber-500/20'
