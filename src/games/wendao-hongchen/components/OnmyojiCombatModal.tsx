@@ -65,6 +65,7 @@ export function OnmyojiCombatModal() {
   const setCombatSpeed = useXiuxianStore((s) => s.setCombatSpeed);
   const performCombatSkill = useXiuxianStore((s) => s.performCombatSkill);
   const closeCombatAndClaimRewards = useXiuxianStore((s) => s.closeCombatAndClaimRewards);
+  const customMap = usePortraitStore((s) => s.customMap);
 
   const [selectedEnemyUid, setSelectedEnemyUid] = useState<string | null>(null);
 
@@ -200,7 +201,6 @@ export function OnmyojiCombatModal() {
     );
   };
 
-  const customMap = usePortraitStore((s) => s.customMap);
   const arenaBgUrl = customMap['bg_battle_arena'] || './assets/games/wendao-hongchen/bg_battle_arena.webp';
 
   return (

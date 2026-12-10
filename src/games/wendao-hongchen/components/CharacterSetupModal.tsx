@@ -87,26 +87,44 @@ export function CharacterSetupModal() {
         {saveSlots.length > 0 && (
           <Card className="border-amber-400/40 bg-[#0b101e]/85 backdrop-blur-md">
             <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 font-serif-cn text-base text-amber-200">
-                <FolderOpen className="h-4 w-4" />
-                继续穿越仙途
+              <CardTitle className="flex items-center justify-between gap-2 font-serif-cn text-base text-amber-200">
+                <span className="flex items-center gap-2">
+                  <FolderOpen className="h-4 w-4" />
+                  继续穿越仙途 · 历史多版本存档（共 {saveSlots.length} 份）
+                </span>
+                <span className="text-[11px] font-normal text-emerald-300">
+                  开新周目会自动保留旧档，不会覆盖丢失
+                </span>
               </CardTitle>
             </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {saveSlots.map((slot) => (
-                <button
-                  key={slot.id}
-                  type="button"
-                  onClick={() => loadFromSlot(slot.slotId)}
-                  className="flex items-center justify-between rounded-xl border border-amber-400/25 bg-white/5 px-3.5 py-2.5 text-left transition-all hover:border-amber-300 hover:bg-amber-500/15 cursor-pointer"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-amber-50">{slot.title}</p>
-                    <p className="text-xs text-slate-300/80">{slot.summary}</p>
-                  </div>
-                  <Badge variant="jade">{slot.slotId === 'autosave' ? '自动存档' : slot.slotId}</Badge>
-                </button>
-              ))}
+            <CardContent className="grid max-h-[260px] grid-cols-1 gap-2.5 overflow-y-auto sm:grid-cols-2">
+              {saveSlots.map((slot) => {
+                const badgeLabel =
+                  slot.slotId === 'autosave'
+                    ? '最新自动档'
+                    : slot.slotId.startsWith('ver_') || slot.slotId === 'autosave_backup'
+                      ? '历史版本'
+                      : slot.slotId.replace('slot_', '手动槽位 ');
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => loadFromSlot(slot.slotId)}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-white/5 px-3.5 py-2.5 text-left transition-all hover:border-amber-300 hover:bg-amber-500/15 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-amber-50">{slot.title}</p>
+                      <p className="truncate text-xs text-slate-300/80">{slot.summary}</p>
+                      <p className="mt-0.5 text-[10px] text-slate-400">
+                        {new Date(slot.updatedAt).toLocaleString()}
+                      </p>
+                    </div>
+                    <Badge variant={slot.slotId === 'autosave' ? 'jade' : 'secondary'} className="shrink-0">
+                      {badgeLabel}
+                    </Badge>
+                  </button>
+                );
+              })}
             </CardContent>
           </Card>
         )}

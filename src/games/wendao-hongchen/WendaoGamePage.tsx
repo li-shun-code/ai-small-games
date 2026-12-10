@@ -66,6 +66,8 @@ export default function WendaoGamePage() {
   const resolveAuctionAmbush = useXiuxianStore((s) => s.resolveAuctionAmbush);
   const resolveRandomEncounter = useXiuxianStore((s) => s.resolveRandomEncounter);
   const dismissRandomEncounter = useXiuxianStore((s) => s.dismissRandomEncounter);
+  const autoResumeSave = useXiuxianStore((s) => s.autoResumeSave);
+  const persistCurrentSaveSync = useXiuxianStore((s) => s.persistCurrentSaveSync);
   const toast = useXiuxianStore((s) => s.toast);
   const loadCustomPortraits = usePortraitStore((s) => s.loadCustomPortraits);
 
@@ -82,10 +84,22 @@ export default function WendaoGamePage() {
 
   useEffect(() => {
     loadCustomPortraits();
+    void autoResumeSave();
+    const flushSave = () => persistCurrentSaveSync();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushSave();
+    };
+    window.addEventListener('pagehide', flushSave);
+    window.addEventListener('beforeunload', flushSave);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      flushSave();
+      window.removeEventListener('pagehide', flushSave);
+      window.removeEventListener('beforeunload', flushSave);
+      document.removeEventListener('visibilitychange', onVisibility);
       sfx.stopBgm();
     };
-  }, [loadCustomPortraits]);
+  }, [loadCustomPortraits, autoResumeSave, persistCurrentSaveSync]);
 
   // 监测渡劫破境、章节推进、道侣结契，自动触发全屏仪式感过场演出
   useEffect(() => {

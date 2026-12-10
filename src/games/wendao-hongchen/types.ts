@@ -170,7 +170,7 @@ export interface QuestProgressState {
 export interface XiuxianSaveState {
   meta: {
     schemaVersion: 1;
-    slotId: 'slot_1' | 'slot_2' | 'slot_3' | 'autosave';
+    slotId: string;
     updatedAt: number;
     turnCount: number;
   };

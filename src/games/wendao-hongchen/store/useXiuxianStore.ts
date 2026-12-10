@@ -7,6 +7,7 @@ import {
   isLLMConfigured,
   listGameSaveSlots,
   putSaveSlot,
+  putSaveSlotSync,
   type SaveSlotRecord,
 } from '@/core/storage';
 import { CHARACTER_DEFS, CHARACTER_LIST, ROMANCE_IDS } from '../data/characters';
@@ -92,6 +93,29 @@ import type {
 } from '../types';
 
 const GAME_ID = 'wendao-hongchen';
+const MAX_HISTORY_VERSIONS = 8;
+
+function buildSaveSlotRecord(
+  cur: XiuxianSaveState,
+  slotId: string,
+  note?: string,
+): SaveSlotRecord<XiuxianSaveState> {
+  const updatedAt = Date.now();
+  const snapshot: XiuxianSaveState = {
+    ...cur,
+    meta: { ...cur.meta, slotId, updatedAt },
+  };
+  const baseSummary = `主线 ${Math.min((snapshot.quest?.currentIndex ?? 0) + 1, MAIN_QUEST_STEPS.length)}/${MAIN_QUEST_STEPS.length} · ${snapshot.story.location}`;
+  return {
+    id: `${GAME_ID}:${slotId}`,
+    gameId: GAME_ID,
+    slotId,
+    title: `${snapshot.player.name} · ${getRealmDisplay(snapshot.player.realmIndex, snapshot.player.realmStage)}`,
+    summary: note ? `${note} · ${baseSummary}` : baseSummary,
+    updatedAt,
+    data: snapshot,
+  };
+}
 
 export interface ToastBanner {
   id: number;
@@ -398,6 +422,7 @@ function checkAndSyncQuest(save: XiuxianSaveState): { next: XiuxianSaveState; ju
 interface XiuxianStore {
   save: XiuxianSaveState | null;
   saveSlots: SaveSlotRecord<XiuxianSaveState>[];
+  userRequestedSetup: boolean;
   activeSceneId: SceneId | null;
   lastSceneId: SceneId;
   mapFocusedRegionId: RegionId | null;
@@ -499,8 +524,11 @@ interface XiuxianStore {
   endTenDayCycle: () => void;
 
   initGame: (name: string, origin: OriginId, spiritRoot: SpiritRootId, carriedPerkId?: string) => Promise<void>;
+  autoResumeSave: () => Promise<boolean>;
+  persistCurrentSaveSync: () => void;
+  createVersionSnapshot: (reason: string, sourceSave?: XiuxianSaveState) => Promise<void>;
   refreshSlots: () => Promise<void>;
-  saveToSlot: (slotId: 'slot_1' | 'slot_2' | 'slot_3' | 'autosave') => Promise<void>;
+  saveToSlot: (slotId: string, note?: string) => Promise<void>;
   loadFromSlot: (slotId: string) => Promise<boolean>;
   removeSlot: (slotId: string) => Promise<void>;
   importSaveJson: (jsonText: string) => Promise<{ ok: boolean; message: string }>;
@@ -528,6 +556,7 @@ interface XiuxianStore {
 export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
   save: null,
   saveSlots: [],
+  userRequestedSetup: false,
   activeSceneId: null,
   lastSceneId: 'taisu_terrace',
   mapFocusedRegionId: null,
@@ -612,6 +641,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         replayQuestIndex: null,
         stageDialogue: null,
       });
+      get().saveToSlot('autosave');
       return;
     }
 
@@ -666,6 +696,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
               : `你御剑来到【${region.name} · ${scene.name}】，${charDef.name}正立于前方。`,
       },
     });
+    get().saveToSlot('autosave');
   },
 
   returnToMap: () => {
@@ -786,6 +817,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       'gold',
     );
     get().saveToSlot('autosave');
+    void get().createVersionSnapshot(`渡劫破境 · ${getRealmDisplay(res.player.realmIndex, res.player.realmStage)}`);
   },
 
   unlockPet: (petId) => {
@@ -1516,6 +1548,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       'gold',
     );
     get().saveToSlot('autosave');
+    void get().createVersionSnapshot(`完成主线 · ${step.title}`);
   },
 
   replayFromQuestNode: (questIndex, mode) => {
@@ -2024,6 +2057,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       get().pushToast(petDiaryText, 'jade');
     }
     get().saveToSlot('autosave');
+    void get().createVersionSnapshot(`结旬休整 · 第${next.player.year}年${next.player.month}月`);
   },
 
   dismissEnding: () => set({ activeEndingId: null }),
@@ -2423,10 +2457,21 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
   },
 
   initGame: async (name, origin, spiritRoot, carriedPerkId) => {
+    // 开新周目前无条件把旧的 autosave 归档为一个独立历史版本，确保之前的进度绝不丢失
+    try {
+      const prevAuto = await getSaveSlot<XiuxianSaveState>(`${GAME_ID}:autosave`);
+      if (prevAuto?.data) {
+        await get().createVersionSnapshot('新开周目前自动保留', prevAuto.data);
+      }
+    } catch {
+      // 忽略备份异常，不阻塞新开局
+    }
+
     const initial = createInitialSave(name, origin, spiritRoot, carriedPerkId);
     const q0 = MAIN_QUEST_STEPS[0];
     set({
       save: initial,
+      userRequestedSetup: false,
       activeSceneId: 'taisu_terrace',
       storyBeatQueue: q0.introBeats,
       storyBeatIndex: 0,
@@ -2448,32 +2493,67 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       activeRandomEncounter: null,
     });
     await get().saveToSlot('autosave');
+    await get().createVersionSnapshot('初入仙途', initial);
     sfx.breakthrough();
   },
 
-  refreshSlots: async () => {
-    const slots = await listGameSaveSlots<XiuxianSaveState>(GAME_ID);
-    set({ saveSlots: slots });
+  autoResumeSave: async () => {
+    if (get().save || get().userRequestedSetup) return false;
+    try {
+      const slots = await listGameSaveSlots<XiuxianSaveState>(GAME_ID);
+      set({ saveSlots: slots });
+      const preferred = slots.find((s) => s.slotId === 'autosave') ?? slots[0];
+      if (!preferred?.data) return false;
+      return await get().loadFromSlot(preferred.slotId);
+    } catch {
+      return false;
+    }
   },
 
-  saveToSlot: async (slotId) => {
+  persistCurrentSaveSync: () => {
     const cur = get().save;
     if (!cur) return;
-    const updated: XiuxianSaveState = {
-      ...cur,
-      meta: { ...cur.meta, slotId, updatedAt: Date.now() },
-    };
-    await putSaveSlot<XiuxianSaveState>({
-      id: `${GAME_ID}:${slotId}`,
-      gameId: GAME_ID,
-      slotId,
-      title: `${updated.player.name} · ${getRealmDisplay(updated.player.realmIndex, updated.player.realmStage)}`,
-      summary: `主线 ${Math.min((updated.quest?.currentIndex ?? 0) + 1, MAIN_QUEST_STEPS.length)}/${MAIN_QUEST_STEPS.length} · ${updated.story.location}`,
-      updatedAt: updated.meta.updatedAt,
-      data: updated,
-    });
-    set({ save: updated });
-    await get().refreshSlots();
+    putSaveSlotSync(buildSaveSlotRecord(cur, 'autosave'));
+  },
+
+  createVersionSnapshot: async (reason, sourceSave) => {
+    const target = sourceSave ?? get().save;
+    if (!target) return;
+    try {
+      const verSlotId = `ver_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+      const record = buildSaveSlotRecord(target, verSlotId, reason);
+      await putSaveSlot<XiuxianSaveState>(record);
+      const allSlots = await listGameSaveSlots<XiuxianSaveState>(GAME_ID);
+      const historySlots = allSlots.filter((s) => s.slotId.startsWith('ver_'));
+      if (historySlots.length > MAX_HISTORY_VERSIONS) {
+        const stale = historySlots.slice(MAX_HISTORY_VERSIONS);
+        await Promise.all(stale.map((s) => deleteSaveSlot(s.id)));
+      }
+      await get().refreshSlots();
+    } catch {
+      // 历史版本写入失败不影响主流程
+    }
+  },
+
+  refreshSlots: async () => {
+    try {
+      const slots = await listGameSaveSlots<XiuxianSaveState>(GAME_ID);
+      set({ saveSlots: slots });
+    } catch {
+      // 忽略刷新异常
+    }
+  },
+
+  saveToSlot: async (slotId, note) => {
+    const cur = get().save;
+    if (!cur) return;
+    try {
+      const record = buildSaveSlotRecord(cur, slotId, note);
+      await putSaveSlot<XiuxianSaveState>(record);
+      await get().refreshSlots();
+    } catch {
+      // 已由 localStorage 镜像保底，不中断游戏
+    }
   },
 
   loadFromSlot: async (slotId) => {
@@ -2482,6 +2562,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const normalized = normalizeSave(rec.data);
     set({
       save: normalized,
+      userRequestedSetup: false,
       activeSceneId: null,
       storyBeatQueue: [],
       storyBeatIndex: 0,
@@ -2493,6 +2574,8 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       chatError: null,
       activeCombat: null,
     });
+    // 读档后同步写入 autosave，确保下次刷新保持在当前读取的版本
+    await get().saveToSlot('autosave');
     sfx.pageTurn();
     return true;
   },
@@ -2505,12 +2588,21 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
   importSaveJson: async (jsonText) => {
     try {
       const parsed = JSON.parse(jsonText) as XiuxianSaveState;
-      if (parsed?.meta?.schemaVersion !== 1 || !parsed.player || !parsed.characters || !parsed.story) {
-        return { ok: false, message: '存档格式校验失败：缺少核心字段或版本不匹配。' };
+      if (!parsed || !parsed.player || !parsed.characters || !parsed.story) {
+        return { ok: false, message: '存档格式校验失败：缺少核心字段。' };
       }
-      const normalized = normalizeSave(parsed);
+      const normalized = normalizeSave({
+        ...parsed,
+        meta: {
+          schemaVersion: 1,
+          slotId: 'autosave',
+          updatedAt: Date.now(),
+          turnCount: parsed.meta?.turnCount ?? 0,
+        },
+      });
       set({
         save: normalized,
+        userRequestedSetup: false,
         activeSceneId: null,
         storyBeatQueue: [],
         storyBeatIndex: 0,
@@ -2518,6 +2610,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         selectedChatChar: normalized.story.activeCharacterId || 'shen_yanqiu',
       });
       await get().saveToSlot('autosave');
+      await get().createVersionSnapshot('导入存档备份', normalized);
       sfx.chimeReward();
       return { ok: true, message: `已成功导入【${normalized.player.name}】的存档！` };
     } catch {
@@ -2526,11 +2619,14 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
   },
 
   resetToSetup: () => {
+    // 返回建角前先同步落盘当前进度，避免误点丢失
+    get().persistCurrentSaveSync();
     storyAbort?.abort();
     chatAbort?.abort();
     clearCombatTimer();
     set({
       save: null,
+      userRequestedSetup: true,
       activeSceneId: null,
       storyBeatQueue: [],
       storyBeatIndex: 0,
@@ -2539,6 +2635,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       storyLoading: false,
       chatLoading: false,
     });
+    get().refreshSlots();
   },
 
   setSelectedChatChar: (id) => {
@@ -2902,6 +2999,9 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       get().pushToast(res.message, 'rose');
     }
     get().saveToSlot('autosave');
+    if (res.success) {
+      void get().createVersionSnapshot(`破境 · ${getRealmDisplay(res.player.realmIndex, res.player.realmStage)}`);
+    }
   },
 
   setCombatAutoBattle: (on) => {
@@ -3137,6 +3237,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         'gold',
       );
       get().saveToSlot('autosave');
+      void get().createVersionSnapshot(`斗法胜利 · ${enc.title}`);
     } else {
       const nextSave: XiuxianSaveState = {
         ...cur,

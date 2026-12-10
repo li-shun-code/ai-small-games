@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  deleteSaveSlot,
+  getSaveSlot,
+  listGameSaveSlots,
+  putSaveSlot,
+  putSaveSlotSync,
+} from '../src/core/storage';
 import { CHARACTER_DEFS, CHARACTER_LIST, ROMANCE_IDS } from '../src/games/wendao-hongchen/data/characters';
 import { VIDEO_CUTSCENES } from '../src/games/wendao-hongchen/data/cutscenes';
 import { ENDING_CATALOG, ENDING_LIST } from '../src/games/wendao-hongchen/data/endings';
@@ -538,7 +545,107 @@ runTest('UI 布局静态回归检查：无 z-10 遮挡陷阱、移动端不裁�
   assert.ok(combatModal.includes('sm:flex-row'), 'OnmyojiCombatModal.tsx 中央战场应支持移动端竖排与桌面端横排自适应');
 });
 
-if (process.exitCode && process.exitCode !== 0) {
-  process.exit(process.exitCode);
+// 8. React Rules of Hooks 静态守卫：严禁在条件 return null 之后调用任何 React Hook（根治 React #310 黑屏崩溃）
+runTest('全组件 React Hook 顺序守卫：无条件返回后调用 Hook（杜绝战斗黑屏 #310）', () => {
+  const rootDir = path.resolve(process.cwd(), 'src/games/wendao-hongchen');
+  const tsxFiles: string[] = [];
+  const walk = (d: string) => {
+    for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else if (ent.name.endsWith('.tsx')) tsxFiles.push(full);
+    }
+  };
+  walk(rootDir);
+  assert.ok(tsxFiles.length >= 15, '应扫描到全部核心 TSX 组件');
+
+  const hookPattern = /\buse(?:State|Effect|Memo|Callback|Ref|Context|Reducer|LayoutEffect|[A-Z]\w*Store)\s*\(/;
+  const violations: string[] = [];
+  for (const file of tsxFiles) {
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    let returnNullLine = -1;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^\s*(export\s+)?function\s+[A-Z]/.test(line)) returnNullLine = -1;
+      if (/if\s*\([^)]*\)\s*return\s+null\s*;/.test(line) && returnNullLine === -1) {
+        returnNullLine = i + 1;
+      }
+      if (returnNullLine !== -1 && hookPattern.test(line)) {
+        violations.push(`${path.relative(rootDir, file)}:${i + 1} (return null 在第 ${returnNullLine} 行): ${line.trim()}`);
+      }
+    }
+  }
+  assert.deepEqual(violations, [], `发现 React Hook 顺序违规（会导致 #310 黑屏）：\n${violations.join('\n')}`);
+});
+
+// 9. 双层持久化与多版本存档回归校验（模拟无 IndexedDB 环境下 localStorage 镜像仍能可靠保存多版本并防止覆盖）
+async function runAsyncTests() {
+  try {
+    const memStore = new Map<string, string>();
+    (globalThis as Record<string, unknown>).localStorage = {
+      getItem: (k: string) => memStore.get(k) ?? null,
+      setItem: (k: string, v: string) => { memStore.set(k, v); },
+      removeItem: (k: string) => { memStore.delete(k); },
+      clear: () => { memStore.clear(); },
+    };
+
+    const gameId = 'wendao-hongchen-test';
+    const s1 = makeTestSave();
+    s1.player.name = '一世剑修';
+    const s2 = makeTestSave();
+    s2.player.name = '二世丹师';
+
+    putSaveSlotSync({
+      id: `${gameId}:autosave`,
+      gameId,
+      slotId: 'autosave',
+      title: '一世剑修 · 炼气初期',
+      summary: '自动档',
+      updatedAt: 1000,
+      data: s1,
+    });
+    await putSaveSlot({
+      id: `${gameId}:ver_1001`,
+      gameId,
+      slotId: 'ver_1001',
+      title: '一世剑修 · 炼气初期',
+      summary: '新开周目前自动保留',
+      updatedAt: 1001,
+      data: s1,
+    });
+    await putSaveSlot({
+      id: `${gameId}:autosave`,
+      gameId,
+      slotId: 'autosave',
+      title: '二世丹师 · 炼气初期',
+      summary: '最新自动档',
+      updatedAt: 2000,
+      data: s2,
+    });
+
+    const slots = await listGameSaveSlots<XiuxianSaveState>(gameId);
+    assert.equal(slots.length, 2, '新开周目覆盖 autosave 后，旧周目的历史版本快照必须完整保留');
+    assert.equal(slots[0].slotId, 'autosave', '最新存档应排在最前');
+    assert.equal(slots[1].slotId, 'ver_1001', '旧周目历史版本应紧随其后');
+
+    const oldVer = await getSaveSlot<XiuxianSaveState>(`${gameId}:ver_1001`);
+    assert.equal(oldVer?.data.player.name, '一世剑修', '读取旧版本应完整还原旧角色数据');
+
+    await deleteSaveSlot(`${gameId}:ver_1001`);
+    const afterDel = await listGameSaveSlots<XiuxianSaveState>(gameId);
+    assert.equal(afterDel.length, 1, '删除单个版本不应影响其他版本');
+
+    console.log('✅ PASS: 双层同步持久化与多版本存档防丢失回归测试通过');
+  } catch (err) {
+    console.error('❌ FAIL: 双层同步持久化与多版本存档防丢失回归测试');
+    console.error(err);
+    process.exitCode = 1;
+  }
 }
-console.log('\n🎉 全部主线剧情、新增玩法与战斗回归单元测试通过！');
+
+runAsyncTests().then(() => {
+  if (process.exitCode && process.exitCode !== 0) {
+    process.exit(process.exitCode);
+  }
+  console.log('\n🎉 全部主线剧情、战斗守卫与多版本存档回归测试通过！');
+});
