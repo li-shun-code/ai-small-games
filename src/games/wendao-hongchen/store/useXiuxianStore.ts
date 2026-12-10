@@ -17,6 +17,7 @@ import {
   MAIN_QUEST_STEPS,
   MAP_SCENE_BY_ID,
   TEN_DAY_LETTERS,
+  type DialogueBeat,
   type TenDayLetterDef,
 } from '../data/mainQuests';
 import {
@@ -82,6 +83,8 @@ export interface StageDialogueBanner {
   deltaSummary?: string[];
 }
 
+export type StoryBeatMode = 'none' | 'intro' | 'reply' | 'turnin';
+
 function normalizeSave(raw: XiuxianSaveState): XiuxianSaveState {
   return {
     ...raw,
@@ -134,6 +137,7 @@ function createInitialSave(name: string, origin: OriginId, spiritRoot: SpiritRoo
   }
 
   const q0 = MAIN_QUEST_STEPS[0];
+  const firstBeat = q0.introBeats[0];
 
   return {
     meta: {
@@ -185,15 +189,15 @@ function createInitialSave(name: string, origin: OriginId, spiritRoot: SpiritRoo
           turn: 0,
           chapter: 1,
           location: '太素星台',
-          speakerId: q0.introSpeaker,
-          speakerName: `${q0.title} · ${CHARACTER_DEFS[q0.introSpeaker].name}`,
-          mood: q0.introMood,
-          content: q0.introNarrative,
+          speakerId: firstBeat.speakerId,
+          speakerName: firstBeat.speakerLabel || CHARACTER_DEFS[firstBeat.speakerId].name,
+          mood: firstBeat.mood,
+          content: firstBeat.text,
           timestamp: Date.now(),
         },
       ],
       pendingChoices: q0.introChoices.map((c) => c.label),
-      activeCharacterId: q0.introSpeaker,
+      activeCharacterId: firstBeat.speakerId,
       triggeredEvents: {},
     },
   };
@@ -231,9 +235,14 @@ function checkAndSyncQuest(save: XiuxianSaveState): { next: XiuxianSaveState; ju
 interface XiuxianStore {
   save: XiuxianSaveState | null;
   saveSlots: SaveSlotRecord<XiuxianSaveState>[];
-  activeSceneId: SceneId | null; // null = 宗门实景大地图
+  activeSceneId: SceneId | null;
   stageDialogue: StageDialogueBanner | null;
   activeLetter: TenDayLetterDef | null;
+
+  // 多轮连贯剧场对话队列
+  storyBeatQueue: DialogueBeat[];
+  storyBeatIndex: number;
+  storyBeatMode: StoryBeatMode;
 
   selectedChatChar: CharacterId;
   storyStreamingText: string;
@@ -255,6 +264,7 @@ interface XiuxianStore {
   returnToMap: () => void;
   jumpToCurrentQuestTarget: () => void;
 
+  advanceStoryBeat: () => void;
   pickQuestIntroChoice: (choiceIndex: number) => void;
   turnInCurrentQuest: () => void;
   performSceneAction: (
@@ -295,6 +305,10 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
   stageDialogue: null,
   activeLetter: null,
 
+  storyBeatQueue: [],
+  storyBeatIndex: 0,
+  storyBeatMode: 'none',
+
   selectedChatChar: 'shen_yanqiu',
   storyStreamingText: '',
   storyLoading: false,
@@ -329,13 +343,32 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const q = cur.quest ?? { currentIndex: 0, stage: 'intro' as const };
     const step = MAIN_QUEST_STEPS[q.currentIndex];
 
+    // 若该场景正好有待播放的主线开场剧场，自动载入多轮对白队列！
+    if (step && q.stage === 'intro' && step.introScene === sceneId && !focusCharId) {
+      const first = step.introBeats[0];
+      const updatedSave: XiuxianSaveState = {
+        ...cur,
+        story: {
+          ...cur.story,
+          location: scene.locationLabel,
+          activeCharacterId: first.speakerId,
+        },
+      };
+      set({
+        save: updatedSave,
+        activeSceneId: sceneId,
+        selectedChatChar: first.speakerId,
+        storyBeatQueue: step.introBeats,
+        storyBeatIndex: 0,
+        storyBeatMode: 'intro',
+        stageDialogue: null,
+      });
+      return;
+    }
+
     let speakerId: CharacterId = focusCharId ?? scene.defaultSpeaker;
-    if (step) {
-      if (q.stage === 'intro' && step.introScene === sceneId) {
-        speakerId = step.introSpeaker;
-      } else if (q.stage === 'turnin' && step.turnInScene === sceneId) {
-        speakerId = step.turnInSpeaker;
-      }
+    if (step && q.stage === 'turnin' && step.turnInScene === sceneId && !focusCharId) {
+      speakerId = step.turnInBeats[0]?.speakerId ?? scene.defaultSpeaker;
     }
 
     const updatedSave: XiuxianSaveState = {
@@ -354,18 +387,30 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       save: updatedSave,
       activeSceneId: sceneId,
       selectedChatChar: speakerId,
+      storyBeatQueue: [],
+      storyBeatIndex: 0,
+      storyBeatMode: 'none',
       stageDialogue: {
         speakerId,
-        speakerName: `${scene.name} · ${charDef.name}`,
+        speakerName: charDef.name,
         mood: rt?.mood ?? 'neutral',
-        content: `你踏入【${scene.name}】，${charDef.name}正立于前方。可以推进主线、执行场景互动，或直接开启自由对话！`,
+        content:
+          step && q.stage === 'active' && step.targetScene === sceneId
+            ? `已抵达【${scene.name}】！点击下方发光按钮即可完成当前主线：${step.objectiveSummary}。`
+            : `你来到【${scene.name}】，${charDef.name}正立于前方。`,
       },
     });
   },
 
   returnToMap: () => {
     sfx.click();
-    set({ activeSceneId: null, stageDialogue: null });
+    set({
+      activeSceneId: null,
+      stageDialogue: null,
+      storyBeatQueue: [],
+      storyBeatIndex: 0,
+      storyBeatMode: 'none',
+    });
   },
 
   jumpToCurrentQuestTarget: () => {
@@ -378,11 +423,82 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       return;
     }
     if (q.stage === 'intro') {
-      get().enterScene(step.introScene, step.introSpeaker);
+      get().enterScene(step.introScene);
     } else if (q.stage === 'turnin') {
-      get().enterScene(step.turnInScene, step.turnInSpeaker);
+      get().enterScene(step.turnInScene);
     } else {
       get().enterScene(step.targetScene);
+    }
+  },
+
+  advanceStoryBeat: () => {
+    const { storyBeatQueue, storyBeatIndex, storyBeatMode, save } = get();
+    if (!save || storyBeatMode === 'none') return;
+    sfx.click();
+
+    if (storyBeatIndex < storyBeatQueue.length - 1) {
+      const nextIdx = storyBeatIndex + 1;
+      const nextBeat = storyBeatQueue[nextIdx];
+      set({
+        storyBeatIndex: nextIdx,
+        save: {
+          ...save,
+          story: { ...save.story, activeCharacterId: nextBeat.speakerId },
+        },
+      });
+      return;
+    }
+
+    // 已经到达当前队列最后一句
+    if (storyBeatMode === 'reply') {
+      // 回复剧情播完，保留最后一句在对话栏，立刻切出“下一步行动指引按钮”
+      const last = storyBeatQueue[storyBeatQueue.length - 1];
+      set({
+        storyBeatQueue: [],
+        storyBeatIndex: 0,
+        storyBeatMode: 'none',
+        stageDialogue: last
+          ? {
+              speakerId: last.speakerId,
+              speakerName: last.speakerLabel || CHARACTER_DEFS[last.speakerId].name,
+              mood: last.mood,
+              content: last.text,
+            }
+          : null,
+      });
+      return;
+    }
+
+    if (storyBeatMode === 'turnin') {
+      // 交任务剧情播完 → 无缝衔接下一幕主线！
+      const q = save.quest ?? { currentIndex: 0, stage: 'intro' as const };
+      const nextStep = MAIN_QUEST_STEPS[q.currentIndex];
+      if (nextStep && q.stage === 'intro' && nextStep.introScene === get().activeSceneId) {
+        set({
+          storyBeatQueue: nextStep.introBeats,
+          storyBeatIndex: 0,
+          storyBeatMode: 'intro',
+          save: {
+            ...save,
+            story: { ...save.story, activeCharacterId: nextStep.introBeats[0].speakerId },
+          },
+        });
+      } else {
+        const last = storyBeatQueue[storyBeatQueue.length - 1];
+        set({
+          storyBeatQueue: [],
+          storyBeatIndex: 0,
+          storyBeatMode: 'none',
+          stageDialogue: last
+            ? {
+                speakerId: last.speakerId,
+                speakerName: last.speakerLabel || CHARACTER_DEFS[last.speakerId].name,
+                mood: last.mood,
+                content: last.text,
+              }
+            : null,
+        });
+      }
     }
   },
 
@@ -396,13 +512,14 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const option = step.introChoices[choiceIndex] ?? step.introChoices[0];
     sfx.chimeReward();
 
-    const speakerId = step.introSpeaker;
+    const firstReply = option.replyBeats[0];
+    const speakerId = firstReply.speakerId;
     const nextChars = { ...cur.characters };
     const bonus = option.relationBonus ?? 5;
     nextChars[speakerId] = {
       ...nextChars[speakerId],
       relation: clamp(nextChars[speakerId].relation + bonus, -100, 100),
-      mood: option.mood,
+      mood: firstReply.mood,
     };
 
     const nextAlignment = { ...cur.player.alignment };
@@ -417,10 +534,10 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       location: MAP_SCENE_BY_ID[step.introScene].locationLabel,
       speakerId,
       speakerName: `${step.title} · ${CHARACTER_DEFS[speakerId].name}`,
-      mood: option.mood,
+      mood: firstReply.mood,
       playerAction: option.label,
-      content: option.reply,
-      deltaSummary: [`${CHARACTER_DEFS[speakerId].name} +${bonus}`, `接取主线：${step.title}`],
+      content: option.replyBeats.map((b) => b.text).join('\n'),
+      deltaSummary: [`${CHARACTER_DEFS[speakerId].name} +${bonus}`],
       timestamp: Date.now(),
     };
 
@@ -438,27 +555,18 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       },
     };
 
-    // 如果条件已经提前满足（例如境界已够/好感已够），直接推进到可交任务状态
     const synced = checkAndSyncQuest(draft);
     draft = synced.next;
 
     set({
       save: draft,
-      stageDialogue: {
-        speakerId,
-        speakerName: `${CHARACTER_DEFS[speakerId].name}`,
-        mood: option.mood,
-        playerLine: option.label,
-        content: option.reply,
-        deltaSummary: [`${CHARACTER_DEFS[speakerId].name} +${bonus}`],
-      },
+      storyBeatQueue: option.replyBeats,
+      storyBeatIndex: 0,
+      storyBeatMode: 'reply',
+      stageDialogue: null,
     });
 
-    if (synced.justCompletedObjective) {
-      get().pushToast(`主线目标已提前达成！点击交付任务推进剧情！`, 'gold');
-    } else {
-      get().pushToast(`已接取主线：${step.objectiveSummary}`, 'gold');
-    }
+    get().pushToast(`${CHARACTER_DEFS[speakerId].name}好感 +${bonus}`, 'jade');
     get().saveToSlot('autosave');
   },
 
@@ -508,16 +616,17 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const nextIndex = q.currentIndex + 1;
     const isAllCleared = nextIndex >= MAIN_QUEST_STEPS.length;
     const nextStep = MAIN_QUEST_STEPS[nextIndex];
+    const firstTurnInBeat = step.turnInBeats[0];
 
     const logEntry = {
       id: `qturnin_${Date.now()}`,
       turn: cur.meta.turnCount + 1,
       chapter: nextStep ? nextStep.act : 4,
       location: MAP_SCENE_BY_ID[step.turnInScene].locationLabel,
-      speakerId: step.turnInSpeaker,
-      speakerName: `主线完成 · ${CHARACTER_DEFS[step.turnInSpeaker].name}`,
-      mood: step.turnInMood,
-      content: step.turnInNarrative,
+      speakerId: firstTurnInBeat.speakerId,
+      speakerName: `主线完成 · ${CHARACTER_DEFS[firstTurnInBeat.speakerId].name}`,
+      mood: firstTurnInBeat.mood,
+      content: step.turnInBeats.map((b) => b.text).join('\n'),
       deltaSummary,
       timestamp: Date.now(),
     };
@@ -537,7 +646,8 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       story: {
         ...cur.story,
         chapter: nextStep ? nextStep.act : 4,
-        activeCharacterId: step.turnInSpeaker,
+        location: MAP_SCENE_BY_ID[step.turnInScene].locationLabel,
+        activeCharacterId: firstTurnInBeat.speakerId,
         logs: [...cur.story.logs, logEntry],
         endingId: isAllCleared ? evaluateEnding({ ...cur, worldFlags: nextFlags }) || 'transmigrator_legend' : cur.story.endingId,
       },
@@ -545,19 +655,17 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
 
     set({
       save: nextSave,
-      stageDialogue: {
-        speakerId: step.turnInSpeaker,
-        speakerName: `${step.title} · 完成`,
-        mood: step.turnInMood,
-        content: step.turnInNarrative,
-        deltaSummary,
-      },
+      activeSceneId: step.turnInScene,
+      storyBeatQueue: step.turnInBeats,
+      storyBeatIndex: 0,
+      storyBeatMode: 'turnin',
+      stageDialogue: null,
     });
 
     get().pushToast(
       isAllCleared
         ? '恭喜通关《问道红尘》全部主线！你已笑傲九霄！'
-        : `主线完成！修为 +${rew.cultivation}，灵石 +${rew.spiritStones}`,
+        : `主线达成！修为 +${rew.cultivation} · 灵石 +${rew.spiritStones}`,
       'gold',
     );
     get().saveToSlot('autosave');
@@ -574,7 +682,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
 
     if (needsAp && cur.player.ap <= 0) {
       sfx.defeat();
-      get().pushToast('本旬精力已耗尽！请点击【结旬休整】回满精力并触发红颜奇遇飞书。', 'rose');
+      get().pushToast('本旬精力已用完！返回大地图点【结旬休整】回满精力并领红颜奇遇飞书！', 'rose');
       return;
     }
 
@@ -593,21 +701,21 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const nextChars = { ...cur.characters };
 
     if (actionId === 'meditate') {
-      cultGain = Math.round(38 * rootBonus * originBonus);
+      cultGain = Math.round(45 * rootBonus * originBonus);
       mindsetGain = 6;
       mood = 'neutral';
       playerLine = '盘膝观星，启动“后台自动挂机吐纳脚本”';
       content = `你在【${scene.name}】引动星辉周天运转，仿佛开了多核多线程挂机修炼，灵力肉眼可见地暴涨！`;
     } else if (actionId === 'gather_herb') {
-      cultGain = Math.round(22 * rootBonus);
-      stoneGain = 28;
+      cultGain = Math.round(24 * rootBonus);
+      stoneGain = 30;
       grantedItemId = Math.random() > 0.4 ? 'ningxing_tea' : 'frost_lotus';
       nextFlags.q1_herb_gathered = true;
       mood = 'happy';
       playerLine = '提着药篮在百草悬圃疯狂薅星露草';
-      content = `你眼疾手快采下一大把晶莹剔透的星露草，顺手还摸到几株稀罕灵植，姜知微在一旁直夸你手法比灵鹤还快！`;
+      content = `你眼疾手快采下一大把晶莹剔透的星露草，顺手还摸到几株稀罕灵植！`;
     } else if (actionId === 'refine_pill') {
-      cultGain = Math.round(28 * rootBonus * originBonus);
+      cultGain = Math.round(30 * rootBonus * originBonus);
       grantedItemId = 'ningqi_pill';
       relGain = 5;
       nextFlags.q2_pill_refined = true;
@@ -615,41 +723,40 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       playerLine = '按照“手冲咖啡控温法”精准控火开炉炼丹';
       content = `随着一声清脆炉鸣，金光四溢！你用现代精准控温理念一炉炼出极品【星露凝气丹】，姜知微捧着丹药惊呼“师弟你是丹道天才吧”！`;
     } else if (actionId === 'investigate_market') {
-      cultGain = Math.round(26 * rootBonus);
-      stoneGain = 52;
+      cultGain = Math.round(28 * rootBonus);
+      stoneGain = 55;
       relGain = 6;
       nextFlags.q8_intel_found = true;
       mood = 'happy';
       playerLine = '假装甲方大老板混进云崖夜市暗巷套话';
       content = `你靠一套“百亿灵石风投大饼”把黑市眼线忽悠得团团转，不仅白嫖了一袋灵石封口费，还把内鬼与妖兽勾结的实锤摸得一清二楚！`;
     } else if (actionId === 'sword_practice') {
-      cultGain = Math.round(44 * rootBonus * originBonus);
+      cultGain = Math.round(46 * rootBonus * originBonus);
       mindsetGain = 4;
       relGain = 5;
       mood = 'happy';
       playerLine = '在飞雪剑台舞剑破风，顺便跟师姐请教剑招';
-      content = `雪落剑鸣，你把现代力学融进御剑术，剑光竟划出一道炫酷弧线！沈砚秋难得点头赞许，你的修为与战意同步飙升！`;
+      content = `雪落剑鸣，你把现代力学融进御剑术，剑光竟划出一道炫酷弧线！修为与战意同步飙升！`;
     } else if (actionId === 'date_chat') {
       const scripts = FUNNY_DATE_SCRIPTS[speakerId] ?? FUNNY_DATE_SCRIPTS.shen_yanqiu;
       const pick = scripts[cur.meta.turnCount % scripts.length];
       playerLine = pick.prompt;
       content = pick.reply;
       mood = pick.mood;
-      relGain = 11;
+      relGain = 12;
       mindsetGain = 5;
       cultGain = 15;
     } else if (actionId === 'banquet_oath') {
       const qIdx = cur.quest?.currentIndex ?? 0;
       if (qIdx <= 8) {
         nextFlags.q9_banquet_done = true;
-        cultGain = 65;
-        stoneGain = 80;
+        cultGain = 70;
+        stoneGain = 85;
         relGain = 8;
         mood = 'shy';
         playerLine = '出席太素星台盛装夜宴，全场整活稳住星潮';
         content = `万盏星灯齐亮！沈砚秋与云清洛盛装出席，你一番既燃又搞笑的“跨年演说”直接点燃全场士气，稳稳压制住了蠢蠢欲动的星潮异象！`;
       } else {
-        // 找出好感最高的女主正式结为道侣！
         const heroines: CharacterId[] = ['shen_yanqiu', 'jiang_zhiwei', 'xie_fuguang', 'pei_shuying', 'yun_qingluo'];
         const topHeroine = heroines.sort(
           (a, b) => (nextChars[b]?.relation ?? 0) - (nextChars[a]?.relation ?? 0),
@@ -661,7 +768,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
           mood: 'shy',
         };
         nextFlags.q11_oath_done = true;
-        cultGain = 80;
+        cultGain = 85;
         mood = 'shy';
         playerLine = `在漫天飞雪与星辉下，向${CHARACTER_DEFS[topHeroine].name}许下山海誓约`;
         content = `双星交辉，山海为证！${CHARACTER_DEFS[topHeroine].name}正式与你结为【道侣】，穿起结契礼服与你并肩迎战终极太古星渊苍龙！`;
@@ -730,9 +837,12 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
 
     set({
       save: next,
+      storyBeatQueue: [],
+      storyBeatIndex: 0,
+      storyBeatMode: 'none',
       stageDialogue: {
         speakerId,
-        speakerName: `${CHARACTER_DEFS[speakerId].name}`,
+        speakerName: CHARACTER_DEFS[speakerId].name,
         mood,
         playerLine,
         content,
@@ -741,8 +851,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     });
 
     if (justCompletedObjective) {
-      const step = MAIN_QUEST_STEPS[next.quest?.currentIndex ?? 0];
-      get().pushToast(`✦ 主线目标达成！前往【${MAP_SCENE_BY_ID[step.turnInScene].name}】交任务推进剧情！`, 'gold');
+      get().pushToast(`✦ 主线目标已达成！点击下方绿色按钮立刻推进下一幕剧情！`, 'gold');
     } else if (deltaSummary.length > 0) {
       get().pushToast(deltaSummary.join(' · '), 'jade');
     }
@@ -759,7 +868,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const finalPrice = Math.max(10, Math.round(item.price * discount));
     if (cur.player.spiritStones < finalPrice) {
       sfx.defeat();
-      get().pushToast(`灵石不足！需要 ${finalPrice} 灵石，可去演武场讨妖或百草悬圃采药赚钱。`, 'rose');
+      get().pushToast(`灵石不足！需要 ${finalPrice} 灵石。`, 'rose');
       return;
     }
 
@@ -782,7 +891,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     set({ save: next });
 
     if (justCompletedObjective) {
-      get().pushToast(`已购入【${item.name}】！主线目标已达成，快找谢扶光交任务！`, 'gold');
+      get().pushToast(`已购入【${item.name}】！关闭坊市后点击绿色按钮推进剧情！`, 'gold');
     } else {
       get().pushToast(
         discount < 1
@@ -844,7 +953,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     });
 
     if (justCompletedObjective) {
-      get().pushToast(`好感达标！主线目标已完成，快去交任务推进剧情！`, 'gold');
+      get().pushToast(`好感达标！点击绿色按钮推进下一幕剧情！`, 'gold');
     } else {
       get().pushToast(`${def.name}收下【${item.name}】，好感 +${delta}！`, 'jade');
     }
@@ -898,12 +1007,16 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
 
   initGame: async (name, origin, spiritRoot) => {
     const initial = createInitialSave(name, origin, spiritRoot);
+    const q0 = MAIN_QUEST_STEPS[0];
     set({
       save: initial,
-      activeSceneId: 'taisu_terrace', // 开局直接进入太素星台触发穿越序章！
+      activeSceneId: 'taisu_terrace',
+      storyBeatQueue: q0.introBeats,
+      storyBeatIndex: 0,
+      storyBeatMode: 'intro',
       stageDialogue: null,
       activeLetter: null,
-      selectedChatChar: 'shen_yanqiu',
+      selectedChatChar: q0.introBeats[0].speakerId,
       storyError: null,
       chatError: null,
       activeCombat: null,
@@ -944,6 +1057,9 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     set({
       save: normalized,
       activeSceneId: null,
+      storyBeatQueue: [],
+      storyBeatIndex: 0,
+      storyBeatMode: 'none',
       stageDialogue: null,
       activeLetter: null,
       selectedChatChar: normalized.story.activeCharacterId || 'shen_yanqiu',
@@ -970,6 +1086,9 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       set({
         save: normalized,
         activeSceneId: null,
+        storyBeatQueue: [],
+        storyBeatIndex: 0,
+        storyBeatMode: 'none',
         selectedChatChar: normalized.story.activeCharacterId || 'shen_yanqiu',
       });
       await get().saveToSlot('autosave');
@@ -984,7 +1103,16 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     storyAbort?.abort();
     chatAbort?.abort();
     clearCombatTimer();
-    set({ save: null, activeSceneId: null, activeCombat: null, storyLoading: false, chatLoading: false });
+    set({
+      save: null,
+      activeSceneId: null,
+      storyBeatQueue: [],
+      storyBeatIndex: 0,
+      storyBeatMode: 'none',
+      activeCombat: null,
+      storyLoading: false,
+      chatLoading: false,
+    });
   },
 
   setSelectedChatChar: (id) => {
@@ -1118,6 +1246,9 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       selectedChatChar: activeCharId,
       storyLoading: false,
       storyStreamingText: '',
+      storyBeatQueue: [],
+      storyBeatIndex: 0,
+      storyBeatMode: 'none',
       stageDialogue: {
         speakerId: activeCharId,
         speakerName: CHARACTER_DEFS[activeCharId].name,
@@ -1197,7 +1328,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
           ? isFav
             ? `“这件${giftItemName}你竟寻来了？……多谢，我很喜欢！”`
             : `“有心了，这件${giftItemName}我便收下了。”`
-          : `“${def.name}收到你的折叠屏玉简消息啦！你这现代人说话真有意思，配好 AI 模型后我还能跟你无限畅聊哦！”`;
+          : `“${def.name}收到你的折叠屏玉简消息啦！配置本地大模型后，我还能跟你无限实时飙戏哦！”`;
         parsed = {
           mood: giftItemName ? 'happy' : 'neutral',
           relationDelta: giftItemName ? (isFav ? 12 : 6) : 4,
@@ -1361,7 +1492,6 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     set({ activeCombat: battle });
     sfx.ultimateSkill();
 
-    // 若已开启自动战斗且先手是我方，延迟执行自动出手
     const firstActive = battle.units.find((u) => u.uid === battle.activeUnitUid);
     if (firstActive?.side === 'enemy' || get().combatAutoBattle) {
       const delay = get().combatSpeed === 2 ? 360 : 680;
@@ -1513,7 +1643,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       set({ save: next, activeCombat: null, pendingCombatEvent: null });
       get().pushToast(
         justCompletedObjective
-          ? `大胜【${enc.title}】！主线讨妖目标已达成，快去交任务推进剧情！`
+          ? `大胜【${enc.title}】！点击下方绿色按钮推进下一幕剧情！`
           : `斗法大胜！修为 +${enc.rewards.cultivation}，灵石 +${enc.rewards.spiritStones}`,
         'gold',
       );

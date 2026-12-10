@@ -5,8 +5,6 @@ import { extractAssetKey, usePortraitStore } from '../store/usePortraitStore';
 import type { CharacterStaticDef, MoodType } from '../types';
 import { XianxiaFallbackArt } from './XianxiaFallbackArt';
 
-const ALL_MOOD_FRAMES: MoodType[] = ['neutral', 'happy', 'shy', 'worried', 'angry', 'surprised'];
-
 interface Props {
   character: CharacterStaticDef;
   mood?: MoodType;
@@ -20,10 +18,10 @@ interface Props {
 }
 
 /**
- * 商业级真人动态立绘组件：
- * 1. 优先支持剧情换装（常服 / 星夜华服 / 道侣仙婚礼服）
- * 2. 支持 3x2 动态表情动作序列图（开启 animateMotion 时自动轮播微动作帧，实现“活起来”的动图演出）
- * 3. 也原生兼容由 scripts/stitch-sprites.py 拼接生成的真实 *_anim.webp 动图文件
+ * 真人动态立绘组件：
+ * 1. 默认直接渲染由 6 格动作帧无缝溶帧拼接的单文件动态 WebP (`*_anim.webp`)，人物自然原地呼吸/微动，绝非轮播滑图！
+ * 2. 切换剧情换装（星灯盛装 / 山海结契礼服）时展示对应超清换装剧照并叠加轻盈呼吸感微动。
+ * 3. 若无对应动图（如普通 NPC），直接展示超清原图。
  */
 export function CharacterPortrait({
   character,
@@ -55,7 +53,6 @@ export function CharacterPortrait({
   const [imgFailed, setImgFailed] = useState(false);
   const [exprFailed, setExprFailed] = useState(false);
   const [animFailed, setAnimFailed] = useState(false);
-  const [frameTick, setFrameTick] = useState(0);
 
   useEffect(() => {
     setImgFailed(false);
@@ -63,34 +60,15 @@ export function CharacterPortrait({
     setAnimFailed(false);
   }, [character.id, outfitId, customPortrait, customExpr, customAnim]);
 
-  // 开启动态微演时，在当前情绪帧与相邻自然动作帧之间柔和循环切换
-  useEffect(() => {
-    if (!animateMotion || outfitId !== 'default') {
-      setFrameTick(0);
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setFrameTick((t) => (t + 1) % 3);
-    }, 1850);
-    return () => window.clearInterval(timer);
-  }, [animateMotion, outfitId, mood]);
-
-  // 计算当前播放的精灵帧（在当前情绪与相邻动作之间柔和呼吸演绎）
-  const baseIdx = Math.max(0, ALL_MOOD_FRAMES.indexOf(mood));
-  const cycleFrames: MoodType[] = [
-    mood,
-    ALL_MOOD_FRAMES[(baseIdx + 1) % ALL_MOOD_FRAMES.length],
-    mood === 'neutral' ? 'happy' : 'neutral',
-  ];
-  const activeFrameMood = animateMotion ? cycleFrames[frameTick % cycleFrames.length] : mood;
-
-  const effectiveAnimSrc = customAnim || `./assets/games/wendao-hongchen/${animKey}.webp`;
+  const hasBuiltInAnim = Boolean(character.exprSheetUrl);
+  const effectiveAnimSrc = customAnim || (hasBuiltInAnim ? `./assets/games/wendao-hongchen/${animKey}.webp` : undefined);
   const effectiveExprSrc = customExpr || character.exprSheetUrl;
   const effectivePortraitSrc = customPortrait || portraitUrl;
 
-  // 若切换了非默认剧情服装（华服/道侣礼服），优先展示换装高清剧照
   const isCustomOutfit = outfitId !== 'default';
-  const useAnimatedWebp = Boolean(!isCustomOutfit && animateMotion && !animFailed && customAnim);
+  // 只要开启了动态模式且非换装状态，直接播放单文件无缝拼接动图 (*_anim.webp)
+  const useAnimatedWebp = Boolean(!isCustomOutfit && animateMotion && effectiveAnimSrc && !animFailed);
+  // 若仅需静态单帧情绪，无过渡滑动直接定位到对应帧（不再轮播滑动！）
   const useExprSheet = Boolean(
     !isCustomOutfit && !useAnimatedWebp && preferExpression && effectiveExprSrc && !exprFailed,
   );
@@ -100,7 +78,7 @@ export function CharacterPortrait({
     <div
       className={`relative overflow-hidden rounded-xl border border-amber-400/25 bg-gradient-to-br ${character.accentGradient} ${className}`}
     >
-      {useAnimatedWebp ? (
+      {useAnimatedWebp && effectiveAnimSrc ? (
         <img
           src={effectiveAnimSrc}
           alt={character.name}
@@ -109,13 +87,11 @@ export function CharacterPortrait({
         />
       ) : useExprSheet && effectiveExprSrc ? (
         <div
-          className={`h-full w-full bg-no-repeat transition-[background-position,transform] duration-500 ${
-            animateMotion ? 'scale-[1.02]' : ''
-          }`}
+          className="h-full w-full bg-no-repeat"
           style={{
             backgroundImage: `url(${effectiveExprSrc})`,
             backgroundSize: '300% 200%',
-            backgroundPosition: EXPR_GRID_POS[activeFrameMood],
+            backgroundPosition: EXPR_GRID_POS[mood],
           }}
         >
           <img
@@ -131,9 +107,7 @@ export function CharacterPortrait({
           alt={character.name}
           loading="lazy"
           onError={() => setImgFailed(true)}
-          className={`h-full w-full object-cover object-top transition-transform duration-1000 ${
-            animateMotion ? 'scale-[1.03]' : ''
-          }`}
+          className="h-full w-full object-cover object-top"
         />
       ) : (
         <XianxiaFallbackArt
@@ -159,7 +133,6 @@ export function CharacterPortrait({
             </div>
             {showMoodBadge && (
               <span className="shrink-0 rounded-full border border-amber-300/35 bg-black/60 px-2.5 py-0.5 text-[10px] text-amber-200 backdrop-blur-sm">
-                {animateMotion && !isCustomOutfit ? '✦ 动态 · ' : ''}
                 {MOOD_LABELS[mood]}
               </span>
             )}
