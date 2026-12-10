@@ -56,6 +56,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
   const storyBeatQueue = useXiuxianStore((s) => s.storyBeatQueue);
   const storyBeatIndex = useXiuxianStore((s) => s.storyBeatIndex);
   const storyBeatMode = useXiuxianStore((s) => s.storyBeatMode);
+  const replayQuestIndex = useXiuxianStore((s) => s.replayQuestIndex);
   const storyLoading = useXiuxianStore((s) => s.storyLoading);
   const storyStreamingText = useXiuxianStore((s) => s.storyStreamingText);
 
@@ -86,6 +87,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
   const scene = MAP_SCENE_BY_ID[activeSceneId];
   const q = save.quest ?? { currentIndex: 0, stage: 'intro' as const };
   const currentQuest = MAIN_QUEST_STEPS[q.currentIndex];
+  const choiceQuest = replayQuestIndex !== null ? MAIN_QUEST_STEPS[replayQuestIndex] : currentQuest;
 
   const isPlayingBeats = storyBeatMode !== 'none' && storyBeatQueue.length > 0;
   const activeBeat = isPlayingBeats ? storyBeatQueue[storyBeatIndex] : null;
@@ -93,7 +95,16 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
     storyBeatMode === 'intro' &&
     storyBeatQueue.length > 0 &&
     storyBeatIndex === storyBeatQueue.length - 1 &&
-    Boolean(currentQuest && q.stage === 'intro');
+    Boolean(replayQuestIndex !== null ? choiceQuest : currentQuest && q.stage === 'intro');
+
+  // 旁白 / 内心独白 / 无人物在场时不显示人物头像，且仅使用贴合当前剧情情绪的静态表情头像
+  const shouldShowPortrait =
+    !storyLoading &&
+    !(
+      activeBeat &&
+      (activeBeat.hidePortrait ||
+        (activeBeat.speakerLabel && /旁白|内心|吐槽|剧本杀/.test(activeBeat.speakerLabel)))
+    );
 
   const activeCharId: CharacterId = activeBeat
     ? activeBeat.speakerId
@@ -325,23 +336,8 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         </div>
       </div>
 
-      {/* 中央纯净影游大立绘 */}
-      <div className="pointer-events-none relative mx-auto -mb-6 mt-2 flex flex-1 items-end justify-center">
-        <div
-          className="absolute bottom-8 h-72 w-72 rounded-full opacity-30 blur-3xl"
-          style={{ background: activeCharDef.themeColor }}
-        />
-        <CharacterPortrait
-          character={activeCharDef}
-          mood={displayMood}
-          outfitId={effectiveOutfitId}
-          preferExpression={true}
-          animateMotion={true}
-          showMoodBadge={true}
-          showCaption={false}
-          className="animate-float-slow relative z-10 h-[360px] w-[280px] rounded-t-3xl rounded-b-none border-x border-t border-amber-300/35 shadow-[0_12px_50px_rgba(0,0,0,0.8)] sm:h-[445px] sm:w-[345px]"
-        />
-      </div>
+      {/* 留白让 16:9 仙侠实景画卷完整呼吸呈现 */}
+      <div className="pointer-events-none flex-1" />
 
       {/* 底部电影级 Galgame 对话与引导操作区 */}
       <div className="relative z-20 mx-auto w-full max-w-4xl space-y-2.5">
@@ -356,38 +352,63 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
             isPlayingBeats && !isAtIntroChoiceStep ? 'cursor-pointer hover:border-amber-300' : ''
           }`}
         >
-          <div className="mb-2 flex items-center justify-between gap-2 border-b border-amber-400/15 pb-2">
-            <span className="rounded-md border border-amber-300/50 bg-gradient-to-r from-amber-500/25 to-amber-300/10 px-3 py-0.5 font-serif-cn text-sm font-bold text-amber-200">
-              {displaySpeakerName}
-            </span>
-
-            {isPlayingBeats ? (
-              <span className="text-xs text-amber-300/80">
-                剧情进度 {storyBeatIndex + 1} / {storyBeatQueue.length}
-              </span>
-            ) : (
-              stageDialogue?.deltaSummary && (
-                <div className="flex flex-wrap gap-1.5">
-                  {stageDialogue.deltaSummary.map((d, i) => (
-                    <span
-                      key={i}
-                      className="rounded-full border border-emerald-400/35 bg-emerald-950/60 px-2 py-0.5 text-[11px] text-emerald-200"
-                    >
-                      {d}
-                    </span>
-                  ))}
-                </div>
-              )
+          <div className="flex items-start gap-3.5 sm:gap-4">
+            {/* 仅在有人物在场且非旁白/内心独白时，显示贴合剧情情绪的小巧静态头像 */}
+            {shouldShowPortrait && (
+              <CharacterPortrait
+                character={activeCharDef}
+                mood={displayMood}
+                outfitId={effectiveOutfitId}
+                preferExpression={true}
+                animateMotion={false}
+                showMoodBadge={true}
+                showCaption={false}
+                className="h-20 w-20 shrink-0 rounded-2xl border border-amber-300/45 shadow-lg sm:h-24 sm:w-24"
+              />
             )}
-          </div>
 
-          <div className="min-h-[72px] max-h-[150px] overflow-y-auto font-serif-cn text-[16px] leading-8 tracking-wide text-amber-50/95">
-            <p className="whitespace-pre-wrap">
-              {displayContent}
-              {storyLoading && (
-                <span className="ml-1 inline-block h-4 w-1.5 animate-pulse bg-amber-300 align-middle" />
-              )}
-            </p>
+            <div className="min-w-0 flex-1">
+              <div className="mb-2 flex items-center justify-between gap-2 border-b border-amber-400/15 pb-2">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-md border border-amber-300/50 bg-gradient-to-r from-amber-500/25 to-amber-300/10 px-3 py-0.5 font-serif-cn text-sm font-bold text-amber-200">
+                    {displaySpeakerName}
+                  </span>
+                  {replayQuestIndex !== null && (
+                    <span className="rounded-full border border-emerald-400/40 bg-emerald-950/60 px-2 py-0.5 text-[10px] text-emerald-200">
+                      重温第 {replayQuestIndex + 1} 幕
+                    </span>
+                  )}
+                </div>
+
+                {isPlayingBeats ? (
+                  <span className="text-xs text-amber-300/80">
+                    剧情进度 {storyBeatIndex + 1} / {storyBeatQueue.length}
+                  </span>
+                ) : (
+                  stageDialogue?.deltaSummary && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {stageDialogue.deltaSummary.map((d, i) => (
+                        <span
+                          key={i}
+                          className="rounded-full border border-emerald-400/35 bg-emerald-950/60 px-2 py-0.5 text-[11px] text-emerald-200"
+                        >
+                          {d}
+                        </span>
+                      ))}
+                    </div>
+                  )
+                )}
+              </div>
+
+              <div className="min-h-[64px] max-h-[150px] overflow-y-auto font-serif-cn text-[16px] leading-8 tracking-wide text-amber-50/95">
+                <p className="whitespace-pre-wrap">
+                  {displayContent}
+                  {storyLoading && (
+                    <span className="ml-1 inline-block h-4 w-1.5 animate-pulse bg-amber-300 align-middle" />
+                  )}
+                </p>
+              </div>
+            </div>
           </div>
 
           {/* 剧场继续按钮 */}
@@ -409,9 +430,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         </div>
 
         {/* 1) 主线剧情抉择（纯净沉浸式选项，无风格标签） */}
-        {isAtIntroChoiceStep && currentQuest ? (
+        {isAtIntroChoiceStep && choiceQuest ? (
           <div className="flex flex-col gap-2">
-            {currentQuest.introChoices.map((opt, idx) => (
+            {choiceQuest.introChoices.map((opt, idx) => (
               <button
                 key={idx}
                 type="button"

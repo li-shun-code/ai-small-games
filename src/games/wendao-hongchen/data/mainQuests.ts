@@ -118,6 +118,7 @@ export interface DialogueBeat {
   speakerLabel?: string;
   mood: MoodType;
   text: string;
+  hidePortrait?: boolean;
 }
 
 export interface QuestChoiceOption {
@@ -168,12 +169,14 @@ export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
         speakerId: 'shen_yanqiu',
         speakerLabel: '旁白 · 魂穿瞬间',
         mood: 'neutral',
+        hidePortrait: true,
         text: '凌晨三点，你刚改完第 18 版《季度复盘PPT》，两眼一黑趴在了工位上。再睁眼时，头顶不是公司日光灯，而是漫天银河与一座悬浮在云海悬崖上的巨型黄金星盘！',
       },
       {
         speakerId: 'shen_yanqiu',
         speakerLabel: '你的内心 OS',
         mood: 'surprised',
+        hidePortrait: true,
         text: '你低头摸了摸口袋——手机没了，取而代之的是一块长得酷似“古代折叠屏”的发光玉简。还没来得及感慨“卧槽真穿越了”，一阵刺骨剑风已经抵在了你鼻尖三寸处。',
       },
       {
@@ -274,6 +277,7 @@ export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
         speakerId: 'jiang_zhiwei',
         speakerLabel: '你的内心 OS',
         mood: 'surprised',
+        hidePortrait: true,
         text: '你凑近一看那丹炉的进气阀和灵火刻度，当场乐了：这不就是古风版带温控的手冲咖啡壶加空气炸锅吗？！',
       },
     ],
@@ -360,6 +364,7 @@ export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
         speakerId: 'xie_fuguang',
         speakerLabel: '云崖夜市 · 灯火通明',
         mood: 'happy',
+        hidePortrait: true,
         text: '刚踏入云崖夜市，满街鎏金花灯与叫卖声扑面而来。你习惯性凑到摊位前张口就是一句：“老板，这丹药能不能帮我砍一刀、全场包邮？”',
       },
       {
@@ -696,12 +701,14 @@ export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
         speakerId: 'jiang_zhiwei',
         speakerLabel: '迷雾竹林 · 拦路截妖',
         mood: 'worried',
+        hidePortrait: true,
         text: '竹林尽头，通体赤焰的九尾妖狐晃着九条毛茸茸的大尾巴冷笑：“区区人类小修，也敢挡本座去路？”',
       },
       {
         speakerId: 'jiang_zhiwei',
         speakerLabel: '你的神吐槽',
         mood: 'surprised',
+        hidePortrait: true,
         text: '你盯着它蓬松的大尾巴脱口而出：“不是，哥们你这九条尾巴洗一次头得用半瓶海飞丝吧？分叉这么严重还不做护理！” 九尾狐当场血压拉满炸毛了！',
       },
     ],
@@ -791,6 +798,7 @@ export const MAIN_QUEST_STEPS: MainQuestStepDef[] = [
         speakerId: 'xie_fuguang',
         speakerLabel: '你的剧本杀之魂',
         mood: 'happy',
+        hidePortrait: true,
         text: '你大手一挥：“这我在行啊！我在老家玩过一百局剧本杀——你在茶楼喝茶接应，我假装百亿灵石甲方大老板进去【暗访黑市情报】套他话！”',
       },
     ],

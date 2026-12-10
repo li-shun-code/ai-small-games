@@ -86,6 +86,7 @@ export interface StageDialogueBanner {
 export type StoryBeatMode = 'none' | 'intro' | 'reply' | 'turnin';
 
 function normalizeSave(raw: XiuxianSaveState): XiuxianSaveState {
+  const q = raw.quest ?? { currentIndex: 0, stage: 'intro' as const };
   return {
     ...raw,
     player: {
@@ -93,9 +94,29 @@ function normalizeSave(raw: XiuxianSaveState): XiuxianSaveState {
       ap: typeof raw.player.ap === 'number' ? raw.player.ap : 3,
       maxAp: typeof raw.player.maxAp === 'number' ? raw.player.maxAp : 3,
     },
-    quest: raw.quest ?? { currentIndex: 0, stage: 'intro' },
+    quest: {
+      ...q,
+      highestIndex: Math.max(q.highestIndex ?? 0, q.currentIndex),
+      pickedChoices: q.pickedChoices ?? {},
+    },
   };
 }
+
+// 每一幕主线在回溯重玩时需要清理的节点专属标志，确保可以完整重新过剧情而不卡关
+const QUEST_CLEAR_FLAGS_BY_STEP: Record<number, string[]> = {
+  0: ['q1_herb_gathered', 'q1_done'],
+  1: ['q2_pill_refined', 'q2_done'],
+  2: ['q3_bought_item', 'q3_done'],
+  3: ['defeated_cliff_wolf', 'q4_done'],
+  4: ['q5_done'],
+  5: ['q6_done'],
+  6: ['subdued_nine_tail_fox', 'q7_done'],
+  7: ['q8_intel_found', 'q8_done'],
+  8: ['q9_banquet_done', 'q9_done'],
+  9: ['slain_abyss_flood_dragon', 'q10_done'],
+  10: ['q11_oath_done', 'q11_done'],
+  11: ['passed_star_dragon_trial', 'main_story_cleared'],
+};
 
 function createInitialSave(name: string, origin: OriginId, spiritRoot: SpiritRootId): XiuxianSaveState {
   const originDef = ORIGINS[origin];
@@ -243,6 +264,7 @@ interface XiuxianStore {
   storyBeatQueue: DialogueBeat[];
   storyBeatIndex: number;
   storyBeatMode: StoryBeatMode;
+  replayQuestIndex: number | null;
 
   selectedChatChar: CharacterId;
   storyStreamingText: string;
@@ -267,6 +289,7 @@ interface XiuxianStore {
   advanceStoryBeat: () => void;
   pickQuestIntroChoice: (choiceIndex: number) => void;
   turnInCurrentQuest: () => void;
+  replayFromQuestNode: (questIndex: number, mode: 'rewatch' | 'rewind') => void;
   performSceneAction: (
     actionId: 'meditate' | 'gather_herb' | 'refine_pill' | 'investigate_market' | 'sword_practice' | 'date_chat' | 'banquet_oath',
     charId?: CharacterId,
@@ -308,6 +331,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
   storyBeatQueue: [],
   storyBeatIndex: 0,
   storyBeatMode: 'none',
+  replayQuestIndex: null,
 
   selectedChatChar: 'shen_yanqiu',
   storyStreamingText: '',
@@ -361,6 +385,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         storyBeatQueue: step.introBeats,
         storyBeatIndex: 0,
         storyBeatMode: 'intro',
+        replayQuestIndex: null,
         stageDialogue: null,
       });
       return;
@@ -390,6 +415,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       storyBeatQueue: [],
       storyBeatIndex: 0,
       storyBeatMode: 'none',
+      replayQuestIndex: null,
       stageDialogue: {
         speakerId,
         speakerName: charDef.name,
@@ -410,6 +436,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       storyBeatQueue: [],
       storyBeatIndex: 0,
       storyBeatMode: 'none',
+      replayQuestIndex: null,
     });
   },
 
@@ -457,6 +484,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         storyBeatQueue: [],
         storyBeatIndex: 0,
         storyBeatMode: 'none',
+        replayQuestIndex: null,
         stageDialogue: last
           ? {
               speakerId: last.speakerId,
@@ -478,6 +506,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
           storyBeatQueue: nextStep.introBeats,
           storyBeatIndex: 0,
           storyBeatMode: 'intro',
+          replayQuestIndex: null,
           save: {
             ...save,
             story: { ...save.story, activeCharacterId: nextStep.introBeats[0].speakerId },
@@ -489,6 +518,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
           storyBeatQueue: [],
           storyBeatIndex: 0,
           storyBeatMode: 'none',
+          replayQuestIndex: null,
           stageDialogue: last
             ? {
                 speakerId: last.speakerId,
@@ -505,6 +535,31 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
   pickQuestIntroChoice: (choiceIndex) => {
     const cur = get().save;
     if (!cur) return;
+    const replayIdx = get().replayQuestIndex;
+
+    // 仅重温模式：播放对应分支回复，不修改当前主线进度与奖励
+    if (replayIdx !== null) {
+      const step = MAIN_QUEST_STEPS[replayIdx];
+      if (!step) return;
+      const option = step.introChoices[choiceIndex] ?? step.introChoices[0];
+      sfx.chimeReward();
+      set({
+        storyBeatQueue: option.replyBeats,
+        storyBeatIndex: 0,
+        storyBeatMode: 'reply',
+        stageDialogue: null,
+        save: {
+          ...cur,
+          story: {
+            ...cur.story,
+            activeCharacterId: option.replyBeats[0].speakerId,
+          },
+        },
+      });
+      get().pushToast(`重温分支剧情：${step.title}`, 'jade');
+      return;
+    }
+
     const q = cur.quest ?? { currentIndex: 0, stage: 'intro' as const };
     const step = MAIN_QUEST_STEPS[q.currentIndex];
     if (!step || q.stage !== 'intro') return;
@@ -546,7 +601,13 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       meta: { ...cur.meta, turnCount: cur.meta.turnCount + 1, updatedAt: Date.now() },
       player: { ...cur.player, alignment: nextAlignment },
       characters: nextChars,
-      quest: { currentIndex: q.currentIndex, stage: 'active' },
+      quest: {
+        ...q,
+        currentIndex: q.currentIndex,
+        stage: 'active',
+        highestIndex: Math.max(q.highestIndex ?? 0, q.currentIndex),
+        pickedChoices: { ...(q.pickedChoices ?? {}), [q.currentIndex]: choiceIndex },
+      },
       story: {
         ...cur.story,
         chapter: step.act,
@@ -563,6 +624,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       storyBeatQueue: option.replyBeats,
       storyBeatIndex: 0,
       storyBeatMode: 'reply',
+      replayQuestIndex: null,
       stageDialogue: null,
     });
 
@@ -640,8 +702,11 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       worldFlags: nextFlags,
       factLedger: appendFactLedger(cur.factLedger, `完成了主线「${step.title}」`),
       quest: {
+        ...q,
         currentIndex: nextIndex,
         stage: isAllCleared ? 'completed' : 'intro',
+        highestIndex: Math.max(q.highestIndex ?? 0, nextIndex),
+        pickedChoices: q.pickedChoices ?? {},
       },
       story: {
         ...cur.story,
@@ -659,6 +724,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       storyBeatQueue: step.turnInBeats,
       storyBeatIndex: 0,
       storyBeatMode: 'turnin',
+      replayQuestIndex: null,
       stageDialogue: null,
     });
 
@@ -668,6 +734,82 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         : `主线达成！修为 +${rew.cultivation} · 灵石 +${rew.spiritStones}`,
       'gold',
     );
+    get().saveToSlot('autosave');
+  },
+
+  replayFromQuestNode: (questIndex, mode) => {
+    const cur = get().save;
+    if (!cur) return;
+    const step = MAIN_QUEST_STEPS[questIndex];
+    if (!step) return;
+    const scene = MAP_SCENE_BY_ID[step.introScene];
+    if (!scene) return;
+    sfx.pageTurn();
+
+    const firstBeat = step.introBeats[0];
+
+    if (mode === 'rewatch') {
+      set({
+        activeSceneId: step.introScene,
+        selectedChatChar: firstBeat.speakerId,
+        storyBeatQueue: step.introBeats,
+        storyBeatIndex: 0,
+        storyBeatMode: 'intro',
+        replayQuestIndex: questIndex,
+        stageDialogue: null,
+        save: {
+          ...cur,
+          story: {
+            ...cur.story,
+            location: scene.locationLabel,
+            activeCharacterId: firstBeat.speakerId,
+          },
+        },
+      });
+      get().pushToast(`正在重温第 ${questIndex + 1} 幕：${step.title}`, 'jade');
+      return;
+    }
+
+    // rewind：从该节点重新推进主线（清理后续节点完成标志，保留最高解锁节点记录）
+    const nextFlags = { ...cur.worldFlags };
+    for (let i = questIndex; i < MAIN_QUEST_STEPS.length; i += 1) {
+      for (const flag of QUEST_CLEAR_FLAGS_BY_STEP[i] ?? []) {
+        delete nextFlags[flag];
+      }
+    }
+
+    const q = cur.quest ?? { currentIndex: 0, stage: 'intro' as const };
+    const highestIndex = Math.max(q.highestIndex ?? 0, q.currentIndex, questIndex);
+
+    const nextSave: XiuxianSaveState = {
+      ...cur,
+      worldFlags: nextFlags,
+      quest: {
+        currentIndex: questIndex,
+        stage: 'intro',
+        highestIndex,
+        pickedChoices: q.pickedChoices ?? {},
+      },
+      story: {
+        ...cur.story,
+        chapter: step.act,
+        location: scene.locationLabel,
+        activeCharacterId: firstBeat.speakerId,
+        endingId: undefined,
+      },
+    };
+
+    set({
+      save: nextSave,
+      activeSceneId: step.introScene,
+      selectedChatChar: firstBeat.speakerId,
+      storyBeatQueue: step.introBeats,
+      storyBeatIndex: 0,
+      storyBeatMode: 'intro',
+      replayQuestIndex: null,
+      stageDialogue: null,
+    });
+    get().pushToast(`已回溯至第 ${questIndex + 1} 幕【${step.title}】，重新抉择吧！`, 'gold');
     get().saveToSlot('autosave');
   },
 

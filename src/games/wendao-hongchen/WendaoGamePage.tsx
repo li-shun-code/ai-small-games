@@ -15,6 +15,7 @@ import { SaveLoadDialog } from './components/SaveLoadDialog';
 import { SceneCanvasBackdrop } from './components/SceneCanvasBackdrop';
 import { SceneInteractiveStage } from './components/SceneInteractiveStage';
 import { SectWorldMap } from './components/SectWorldMap';
+import { StoryFlowDialog } from './components/StoryFlowDialog';
 import { TopStatusBar } from './components/TopStatusBar';
 import { usePortraitStore } from './store/usePortraitStore';
 import { useXiuxianStore } from './store/useXiuxianStore';
@@ -31,6 +32,7 @@ export default function WendaoGamePage() {
   const [rosterDrawerOpen, setRosterDrawerOpen] = useState(false);
   const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
+  const [storyFlowOpen, setStoryFlowOpen] = useState(false);
   const [ceremony, setCeremony] = useState<CeremonyEvent | null>(null);
 
   const prevRealmRef = useRef<string | null>(null);
@@ -112,6 +114,7 @@ export default function WendaoGamePage() {
           setRosterDrawerOpen(true);
         }}
         onOpenStudio={() => setStudioOpen(true)}
+        onOpenStoryFlow={() => setStoryFlowOpen(true)}
       />
 
       {/* 顶部浮动古风通知条 */}
@@ -242,6 +245,7 @@ export default function WendaoGamePage() {
 
       <SaveLoadDialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen} />
       <PortraitStudioDialog open={studioOpen} onOpenChange={setStudioOpen} />
+      <StoryFlowDialog open={storyFlowOpen} onOpenChange={setStoryFlowOpen} />
       <CeremonyOverlay ceremony={ceremony} onClose={() => setCeremony(null)} />
       <OnmyojiCombatModal />
     </div>

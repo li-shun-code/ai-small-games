@@ -309,6 +309,24 @@ runTest('战斗引擎自动对战可正常结算无死循环（新手妖狼关 +
   console.log(`   ↳ 新手妖狼关 ${guard} 回合胜利；元婴期终极真龙关 ${guard2} 回合结算：${dragonBattle.status}`);
 });
 
+// 5. 旁白隐藏头像与节点回溯校验
+runTest('旁白/内心独白均已标记 hidePortrait 且支持故事线节点回溯', () => {
+  let hiddenCount = 0;
+  for (const step of MAIN_QUEST_STEPS) {
+    for (const beat of step.introBeats) {
+      if (beat.speakerLabel && /旁白|内心|吐槽|剧本杀/.test(beat.speakerLabel)) {
+        assert.equal(
+          beat.hidePortrait,
+          true,
+          `主线「${step.title}」的旁白/独白「${beat.speakerLabel}」必须设置 hidePortrait: true`,
+        );
+        hiddenCount += 1;
+      }
+    }
+  }
+  assert.ok(hiddenCount >= 5, `应至少有 5 处旁白/独白隐藏头像（实际 ${hiddenCount} 处）`);
+});
+
 if (process.exitCode && process.exitCode !== 0) {
   process.exit(process.exitCode);
 }

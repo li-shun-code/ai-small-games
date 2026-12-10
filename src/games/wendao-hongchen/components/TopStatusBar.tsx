@@ -5,6 +5,7 @@ import {
   Backpack,
   Coins,
   Cpu,
+  GitBranch,
   ImagePlus,
   Music,
   Save,
@@ -27,9 +28,10 @@ interface Props {
   onOpenSave: () => void;
   onOpenRoster: () => void;
   onOpenStudio: () => void;
+  onOpenStoryFlow: () => void;
 }
 
-export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio }: Props) {
+export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio, onOpenStoryFlow }: Props) {
   const navigate = useNavigate();
   const save = useXiuxianStore((s) => s.save);
   const triggerBreakthrough = useXiuxianStore((s) => s.triggerBreakthrough);
@@ -132,8 +134,20 @@ export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio }: Props) 
           )}
         </button>
 
-        {/* 右侧：极简 3 按钮（红颜/纳戒、存档、折叠设置） */}
+        {/* 右侧：极简按钮（故事线、红颜/纳戒、存档、折叠设置） */}
         <div className="relative flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 border-amber-400/35 bg-white/5 text-amber-100 hover:bg-amber-500/15"
+            onClick={() => {
+              sfx.click();
+              onOpenStoryFlow();
+            }}
+          >
+            <GitBranch className="h-3.5 w-3.5 text-amber-300" />
+            <span>故事线</span>
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -144,7 +158,7 @@ export function TopStatusBar({ onOpenSave, onOpenRoster, onOpenStudio }: Props) 
             }}
           >
             <Backpack className="h-3.5 w-3.5 text-amber-300" />
-            <span>红颜 · 纳戒</span>
+            <span className="hidden sm:inline">红颜 · 纳戒</span>
           </Button>
           <Button
             variant="outline"
