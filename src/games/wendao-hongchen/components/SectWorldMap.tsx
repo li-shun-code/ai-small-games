@@ -110,7 +110,6 @@ export function SectWorldMap({ onOpenStoryFlow }: Props) {
   const currentLocRegion = WORLD_REGION_BY_ID[currentLocScene.regionId];
 
   const canBreakthrough = save.player.cultivation >= save.player.maxCultivation;
-  const cyclesRemaining = q.cyclesRemaining ?? 12;
   const unlockedEndingsCount = (q.unlockedEndings ?? []).length;
 
   const focusedRegion = mapFocusedRegionId ? WORLD_REGION_BY_ID[mapFocusedRegionId] : null;
@@ -148,7 +147,7 @@ export function SectWorldMap({ onOpenStoryFlow }: Props) {
             </span>
             <span className="flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-950/60 px-2.5 py-0.5 text-[11px] text-sky-200">
               <Hourglass className="h-3 w-3" />
-              星潮倒计时：{cyclesRemaining} 旬
+              第 {save.meta.turnCount} 旬 · 自由修行
             </span>
             <button
               type="button"
@@ -653,8 +652,8 @@ export function SectWorldMap({ onOpenStoryFlow }: Props) {
             </p>
             <p className="text-[11px] text-slate-400">
               {save.player.ap > 0
-                ? '在世界舆图中选择宗门与殿宇御剑前往，或亲赴九霄外域讨伐盘踞妖兽推进主线！'
-                : '精力用完啦！点击右侧【结旬休整】回满精力，还能收到红颜搞笑传音飞书！'}
+                ? '在世界舆图中选择宗门与殿宇御剑前往，或亲赴九霄外域讨伐盘踞妖兽、寻访红颜！'
+                : '本旬精力已尽，点击右侧【结旬休整】可回满精力气血并结算洞府产出。'}
             </p>
           </div>
         </div>
@@ -669,7 +668,7 @@ export function SectWorldMap({ onOpenStoryFlow }: Props) {
           }`}
         >
           <Moon className="h-4 w-4" />
-          结旬休整（回满精力 · 收红颜飞书）
+          结旬休整（回满气血精力）
         </Button>
       </div>
     </div>

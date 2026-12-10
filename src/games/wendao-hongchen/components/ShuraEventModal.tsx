@@ -77,7 +77,7 @@ function getShuraPreset(leftId: CharacterId, rightId: CharacterId): ShuraScriptP
       leftLine: isPeiLeft ? peiLine : suLine,
       rightLine: isPeiLeft ? suLine : peiLine,
       leftChoiceLabel: isPeiLeft
-        ? '现场联调：“疏影把重剑插进器阁测试台！晚星刚写好 2.0 声控爆闪固件，咱仨一起联调！”'
+        ? '切磋炼器：“疏影把重剑搁在器阁试剑台！晚星刚刻好星辰阵纹，咱仨一道试阵！”'
         : '科学排期：“今天先帮晚星把星盘补丁上线，明天全天归疏影试剑喝酒！”',
       rightChoiceLabel: isPeiLeft
         ? '力挺苏晚星：“星盘重构关系宗门安危，明天一定陪疏影试重剑！”'

@@ -26,10 +26,10 @@ interface Props {
 }
 
 const ACT_GROUPS = [
-  { act: 1, title: '第一幕 · 社畜魂穿修仙界' },
-  { act: 2, title: '第二幕 · 破境撩妹两不误' },
-  { act: 3, title: '第三幕 · 剧本杀抓内鬼与盛装夜宴' },
-  { act: 4, title: '第四幕 · 山海同契与终局屠龙' },
+  { act: 1, title: '第一幕 · 寒微起步与星盘启封' },
+  { act: 2, title: '第二幕 · 破境问道与红尘初遇' },
+  { act: 3, title: '第三幕 · 暗流查奸与云崖夜宴' },
+  { act: 4, title: '第四幕 · 山海同契与终局斩龙' },
 ];
 
 export function StoryFlowDialog({ open, onOpenChange }: Props) {

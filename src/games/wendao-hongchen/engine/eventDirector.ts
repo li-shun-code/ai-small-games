@@ -34,6 +34,7 @@ export interface ParsedChatState {
   innerThought?: string;
   impressionUpdate?: string;
   newFact?: string;
+  offended?: boolean;
   grantItem?: { itemId: string; count?: number; reason?: string } | null;
 }
 
@@ -47,9 +48,6 @@ export function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(val)));
 }
 
-/**
- * 声明式事件导演调度器：按优先级筛选当前最契合的剧情事件
- */
 export function pickNextStoryEvent(state: XiuxianSaveState): StoryEventDef | null {
   const { meta, player, characters, worldFlags, story } = state;
 
@@ -127,7 +125,6 @@ export function evaluateEnding(state: XiuxianSaveState): string | undefined {
   if (state.player.lifespan <= 0) return ENDINGS.ending_fallen.id;
   if (!state.worldFlags.defeated_mirage_elder) return undefined;
 
-  // 优先匹配已结契且关系最高的道侣结局
   const romances: Array<{ id: CharacterId; ending: string }> = [
     { id: 'shen_yanqiu', ending: 'ending_shen' },
     { id: 'jiang_zhiwei', ending: 'ending_jiang' },
@@ -137,7 +134,7 @@ export function evaluateEnding(state: XiuxianSaveState): string | undefined {
   ];
 
   const bonded = romances
-    .filter((r) => state.characters[r.id].daoCompanion)
+    .filter((r) => state.characters[r.id]?.daoCompanion)
     .sort((a, b) => state.characters[b.id].relation - state.characters[a.id].relation);
 
   if (bonded.length > 0) return bonded[0].ending;
@@ -170,7 +167,7 @@ export function attemptBreakthrough(player: XiuxianSaveState['player']): {
       player,
       success: false,
       isMajor: false,
-      message: '当前修为尚未圆满，仍需潜心吐纳积蓄灵力。',
+      message: '当前修为尚未圆满，仍需潜心闭关或历练积蓄灵力。',
     };
   }
 
@@ -224,7 +221,7 @@ export function attemptBreakthrough(player: XiuxianSaveState['player']): {
       player: nextPlayer,
       success: true,
       isMajor: true,
-      message: `九霄星雷散去，你成功渡劫踏入「${realmInfo.name}初期」！寿元暴涨 +${realmInfo.lifespanGain} 年，神识与战力大幅跃升！`,
+      message: `九霄星雷散去，你成功渡劫踏入「${realmInfo.name}初期」！寿元暴涨 +${realmInfo.lifespanGain} 年，气血与战力大幅跃升！`,
     };
   }
 
@@ -238,13 +235,10 @@ export function attemptBreakthrough(player: XiuxianSaveState['player']): {
     player: nextPlayer,
     success: false,
     isMajor: true,
-    message: '渡劫关头心魔暗生，你急忙收束灵力稳住根基，修为小幅回落，建议服用护心丹或与道侣传音平复心境后再试。',
+    message: '渡劫关头心魔暗生，你急忙收束灵力稳住根基，修为小幅回落，建议服用护心丹或寻红颜当面论道平复心境后再试。',
   };
 }
 
-/**
- * 离线兜底剧情演绎（未配置 API Key 时也可流畅推进四幕主线与红颜剧情）
- */
 export function generateOfflineStoryFallback(
   state: XiuxianSaveState,
   action: string,
@@ -272,7 +266,7 @@ export function generateOfflineStoryFallback(
 
   const cid = state.story.activeCharacterId;
   const def = CHARACTER_DEFS[cid];
-  const narrative = `你在${state.story.location}践行「${action}」。云海随星潮轻涌，识海中的太素星屑微微发热，令你吐纳灵气的效率胜过平日。不远处${def.name}正巧经过，见你神情专注，便驻足与你低语片刻，交换了几句修行心得。（提示：右上角配置本地大模型后，AI 将根据你的自由回答生成千人千面的动态剧情与对话。）`;
+  const narrative = `你在${state.story.location}践行「${action}」。云海随星潮轻涌，怀中太素星盘微微发热，令你吐纳灵气的效率胜过平日。不远处${def.name}正巧经过，见你神情专注，便驻足与你低语片刻，交换了几句修行心得。`;
 
   return {
     narrative,
@@ -287,34 +281,21 @@ export function generateOfflineStoryFallback(
       mood: 'happy',
       location: state.story.location,
       choices: [
-        `留在${state.story.location}继续吐纳打坐`,
-        `约${def.name}同去云崖夜市逛逛`,
+        `留在${state.story.location}继续闭关吐纳`,
+        `与${def.name}细谈近来四宗风波`,
         '前往听雪剑坪切磋演武',
       ],
     },
   };
 }
 
-const CHARACTER_SIGNATURE_GIFTS: Record<CharacterId, string[]> = {
-  shen_yanqiu: ['sword_rubbing', 'frost_lotus', 'ningqi_pill'],
-  jiang_zhiwei: ['ningqi_pill', 'ningxing_tea', 'star_fruit'],
-  xie_fuguang: ['mirage_jade', 'spirit_wine', 'huxin_pill'],
-  pei_shuying: ['thunder_talisman', 'spirit_wine', 'phoenix_feather'],
-  yun_qingluo: ['huxin_pill', 'ancient_star_scroll', 'ningxing_tea'],
-  murong_fei: ['spirit_wine', 'star_fruit', 'ningxing_dew'],
-  su_wanxing: ['thunder_talisman', 'ningqi_pill', 'star_fruit'],
-  taisu_zhenren: ['ningqi_pill', 'huxin_pill', 'ancient_star_scroll'],
-  gu_changfeng: ['huxin_pill', 'ningxing_tea', 'ningqi_pill'],
-  lu_hanzhou: ['sword_rubbing', 'ningqi_pill', 'spirit_wine'],
-  bai_zhi: ['ningxing_tea', 'ningqi_pill', 'frost_lotus'],
-  pei_lie: ['spirit_wine', 'thunder_talisman', 'ningqi_pill'],
-  xiao_chen: ['huxin_pill', 'mirage_jade', 'ningqi_pill'],
-  jiu_niang: ['spirit_wine', 'ningxing_tea', 'star_fruit'],
-  mo_xuanzi: ['ancient_star_scroll', 'thunder_talisman', 'huxin_pill'],
-};
+// 求助封顶白名单：仅日常基础补给，绝不给神兵/功法/破境丹
+const MODEST_REQUEST_ITEMS = ['healing_powder', 'mana_pill', 'ningqi_pill', 'ningxing_tea'] as const;
 
 /**
- * 离线智能传音回复：支持聊天加好感、真实赠礼反应、以及向 NPC 讨要丹药/灵物/灵石并真实入包
+ * 离线当面交谈回复：
+ * 1) 严格人物底线检测（冒犯/轻浮/强索 -> 扣好感并触发闭门不见冷落期）
+ * 2) 求助冷却与封顶（仅限基础补给或 15~30 灵石，不可刷神兵/破境丹）
  */
 export function generateOfflineChatReply(
   state: XiuxianSaveState,
@@ -325,41 +306,42 @@ export function generateOfflineChatReply(
   const def = CHARACTER_DEFS[characterId];
   const rt = state.characters[characterId];
   const msg = userMessage.trim();
-  const canGiftBack = state.meta.turnCount - rt.lastGiftTurn >= 2 && rt.relation >= 10;
+  const canGrantModest = state.meta.turnCount - rt.lastGiftTurn >= 3 && rt.relation >= 25;
 
-  // 1. 玩家从纳戒赠礼
+  // 1. 玩家从纳戒当面赠礼
   if (giftItemId && ITEM_CATALOG[giftItemId]) {
     const giftItem = ITEM_CATALOG[giftItemId];
     const isFav = def.favoriteItems.includes(giftItemId);
     const isDisliked = def.dislikedItems.includes(giftItemId);
     if (isFav) {
-      const shouldReciprocate = canGiftBack && rt.relation >= 25;
-      const backId = CHARACTER_SIGNATURE_GIFTS[characterId]?.[0] ?? 'ningqi_pill';
+      const shouldReciprocate = canGrantModest && rt.relation >= 35;
+      const backId = MODEST_REQUEST_ITEMS[state.meta.turnCount % MODEST_REQUEST_ITEMS.length];
       const backDef = ITEM_CATALOG[backId];
       return {
-        replyText: shouldReciprocate && backDef
-          ? `“你竟特意把【${giftItem.name}】送我？……难为你费心了。这件【${backDef.name}】你也收进纳戒吧，算我回礼。”`
-          : `“这件【${giftItem.name}】正合我心意！……你这家伙看着不着调，心思倒细得很。”`,
+        replyText:
+          shouldReciprocate && backDef
+            ? `“你竟特意把【${giftItem.name}】亲手送来？难为你费心了。这件【${backDef.name}】你且收下，权作回礼。”`
+            : `“这件【${giftItem.name}】正合我心意！……没想到你心思竟这般细腻。”`,
         parsed: {
           mood: 'shy',
           relationDelta: 10,
-          innerThought: '他竟记得我喜欢这物件，心里有点暖。',
+          innerThought: '他竟记得我喜爱此物，心头微暖。',
           grantItem: shouldReciprocate && backDef ? { itemId: backId, count: 1, reason: '红颜回礼' } : null,
         },
       };
     }
     if (isDisliked) {
       return {
-        replyText: `“【${giftItem.name}】……虽然不是我平日惯用的东西，但既是你一片心意，我便姑且收下了。”`,
+        replyText: `“【${giftItem.name}】并非我平日所用之物，既是你亲手送来，姑且收下便是。”`,
         parsed: {
           mood: 'worried',
-          relationDelta: 2,
-          innerThought: '送礼之前好歹打听下我的喜好啊……',
+          relationDelta: 1,
+          innerThought: '赠礼之前好歹打听下我的喜好……',
         },
       };
     }
     return {
-      replyText: `“多谢你送来的【${giftItem.name}】，正好派得上用场。你也别总只顾着送我，自己修行也要留着些。”`,
+      replyText: `“多谢你送来的【${giftItem.name}】，正好派得上用场。你自己修行也要留着些。”`,
       parsed: {
         mood: 'happy',
         relationDelta: 6,
@@ -368,118 +350,109 @@ export function generateOfflineChatReply(
     };
   }
 
-  // 2. 玩家通过聊天向 NPC 要东西 / 讨要灵石或丹药
-  const askPattern = /(给点|给我|送我|要点|要个|要颗|要一|借点|借我|来点|来颗|讨要|讨点|赐我|赏点|赞助|打赏|见面礼|匀我|分我|有没有.*(丹|茶|莲|果|符|酒|石|宝|拓片|残卷|东西|礼物)|能.*给.*(丹|茶|莲|果|符|酒|石|宝|东西))/;
+  // 2. 触犯底线 / 冒犯挑衅检测 -> 触发冷落期
+  if (/(滚|讨厌|闭嘴|丑|废物|笨蛋|烦人|离我远点|抢你|威胁|强迫|脱衣服|无耻|下流)/.test(msg)) {
+    return {
+      replyText: `“放肆！${def.bottomLine ?? '莫要以为我好脾气。'}你今日言语无状，请回吧，这两旬不必再来见我！”`,
+      parsed: {
+        mood: 'angry',
+        relationDelta: -10,
+        offended: true,
+        innerThought: '此人竟如此无礼，实在令人寒心！',
+      },
+    };
+  }
+
+  // 3. 玩家开口求助 / 讨要补给（封顶机制 + 防白嫖）
+  const askPattern =
+    /(给点|给我|送我|要点|要个|要颗|要一|借点|借我|来点|来颗|讨要|讨点|赐我|赏点|匀我|分我|有没有.*(丹|茶|药|石|宝|剑|功法)|能.*给.*(丹|茶|药|石|宝))/;
   if (askPattern.test(msg)) {
-    if (rt.relation < 10) {
+    // 企图索要神兵/功法/破境丹 -> 直接拒绝并轻度扣好感
+    if (/(神兵|法宝|圣器|仙器|破境丹|筑基丹|金丹|功法|秘籍|丹炉|宝鼎)/.test(msg)) {
       return {
-        replyText: `“咱俩才刚混个脸熟，开口就管我要东西？多陪我聊聊天或帮宗门办几件实事，好感到 10 以上再说吧！”`,
+        replyText: `“此等重宝岂能随口讨要？修仙之路须凭自身机缘与苦修，莫要生出不劳而获之心！”`,
         parsed: {
-          mood: 'surprised',
-          relationDelta: 1,
-          innerThought: '脸皮倒是不薄，不过挺有意思。',
+          mood: 'angry',
+          relationDelta: -4,
+          offended: rt.relation < 20,
+          innerThought: '胃口未免太大了些。',
         },
       };
     }
-    if (!canGiftBack) {
+    if (rt.relation < 25) {
       return {
-        replyText: `“刚给过你东西没多久，纳戒都还没捂热呢！过两回合再找我讨吧，先把上次的用完。”`,
+        replyText: `“你我交情尚浅，怎好张口便索取资粮？先多历练一番、彼此熟络了再说吧。”`,
+        parsed: {
+          mood: 'surprised',
+          relationDelta: -2,
+          innerThought: '才相识不久便开口索物，未免唐突。',
+        },
+      };
+    }
+    if (!canGrantModest) {
+      return {
+        replyText: `“前番才刚接济过你，修行资粮终究要靠自己去挣。若再反复索求，可别怪我闭门逐客。”`,
+        parsed: {
+          mood: 'worried',
+          relationDelta: -3,
+          offended: true,
+          innerThought: '接连索要，实在消耗情分。',
+        },
+      };
+    }
+
+    if (/灵石|盘缠|花销/.test(msg)) {
+      const stones = rt.relation >= 60 ? 30 : 18;
+      return {
+        replyText: `“手头拮据？这 ${stones} 枚下品灵石你先拿去应急，省着些用。”`,
         parsed: {
           mood: 'happy',
           relationDelta: 2,
-          innerThought: '这家伙真是把我的纳戒当自家库房了。',
-        },
-      };
-    }
-
-    // 明确讨要灵石
-    if (/灵石|盘缠|钱|花销|经费/.test(msg)) {
-      const stones = rt.relation >= 45 ? 55 : 35;
-      return {
-        replyText: `“手头紧了？拿去吧，这 ${stones} 枚灵石先应急，可别全拿去云崖夜市赌石挥霍了！”`,
-        parsed: {
-          mood: 'happy',
-          relationDelta: 3,
           spiritStonesDelta: stones,
-          innerThought: '能帮到他一点也是好事。',
+          innerThought: '暂解燃眉之急罢了。',
         },
       };
     }
 
-    // 优先匹配玩家明确点名的物品
-    const catalogEntries = Object.values(ITEM_CATALOG);
-    const explicitlyMentioned = catalogEntries.find(
-      (it) =>
-        msg.includes(it.name) ||
-        (it.id === 'ningqi_pill' && /凝气丹|丹药|灵丹/.test(msg)) ||
-        (it.id === 'huxin_pill' && /护心丹/.test(msg)) ||
-        (it.id === 'ningxing_tea' && /灵茶|凝星茶/.test(msg)) ||
-        (it.id === 'frost_lotus' && /冰莲/.test(msg)) ||
-        (it.id === 'sword_rubbing' && /拓片|剑谱|剑意/.test(msg)) ||
-        (it.id === 'spirit_wine' && /酒|醉仙酿/.test(msg)) ||
-        (it.id === 'star_fruit' && /灵果/.test(msg)) ||
-        (it.id === 'thunder_talisman' && /引雷符|雷符|符箓/.test(msg)) ||
-        (it.id === 'ningxing_dew' && /凝星露/.test(msg)) ||
-        (it.id === 'ancient_star_scroll' && /残卷|星轨/.test(msg)),
-    );
-
-    const sigList = CHARACTER_SIGNATURE_GIFTS[characterId] ?? ['ningqi_pill', 'ningxing_tea'];
-    let chosenId = explicitlyMentioned?.id ?? sigList[state.meta.turnCount % sigList.length];
-    const chosenDef = ITEM_CATALOG[chosenId];
-    if (chosenDef && chosenDef.rarity === 'epic' && rt.relation < 40) {
-      chosenId = sigList.find((id) => ITEM_CATALOG[id]?.rarity !== 'epic') ?? 'ningqi_pill';
-    }
-    const finalItem = ITEM_CATALOG[chosenId] ?? ITEM_CATALOG.ningqi_pill;
-
+    const chosenId = MODEST_REQUEST_ITEMS[state.meta.turnCount % MODEST_REQUEST_ITEMS.length];
+    const finalItem = ITEM_CATALOG[chosenId] ?? ITEM_CATALOG.healing_powder;
     return {
-      replyText: `“真拿你没办法，谁让我正好随身带着呢？这件【${finalItem.name}】给你了，快收进纳戒别弄丢了！”`,
+      replyText: `“既是应急，这件【${finalItem.name}】你且收下吧，切记不可懈怠修行。”`,
       parsed: {
-        mood: rt.relation >= 35 ? 'shy' : 'happy',
-        relationDelta: 3,
-        innerThought: '看他开心的样子，送出去也值了。',
-        grantItem: { itemId: finalItem.id, count: 1, reason: '传音讨要获赠' },
+        mood: rt.relation >= 45 ? 'shy' : 'happy',
+        relationDelta: 2,
+        innerThought: '日常补给匀他一份倒也无妨。',
+        grantItem: { itemId: finalItem.id, count: 1, reason: '当面救急相赠' },
       },
     };
   }
 
-  // 3. 冒犯 / 挑衅检测
-  if (/(滚|讨厌|闭嘴|丑|废物|笨蛋|烦人|离我远点)/.test(msg)) {
-    return {
-      replyText: `“哼，说话如此不客气，你今日是不是修炼走火入魔了？自己冷静冷静再来传音吧。”`,
-      parsed: {
-        mood: 'angry',
-        relationDelta: -4,
-        innerThought: '真是气人！',
-      },
-    };
-  }
-
-  // 4. 夸赞 / 关心 / 撩拨检测
-  if (/(喜欢|好看|漂亮|美|厉害|辛苦|想你|陪你|多谢|谢谢|保重|约会|道侣|一起|真棒|贴心|可爱|温柔)/.test(msg)) {
+  // 4. 夸赞 / 关心 / 倾诉
+  if (/(喜欢|好看|漂亮|美|厉害|辛苦|想你|陪你|多谢|谢谢|保重|道侣|一起|温柔|剑法|丹道|茶)/.test(msg)) {
     return {
       replyText: def.isRomance
-        ? `“……突然说这些做什么，叫人听了耳根都发烫。不过，能收到你的传音，我今日心情确实好了许多。”`
-        : `“哈哈，${state.player.name}你这张嘴真是越来越会说话了！有空常来坐坐，咱们把酒论道。”`,
+        ? `“……当面说这些做什么，叫人耳根都微热了。不过，见你今日平安前来，我心下倒是安稳许多。”`
+        : `“哈哈，${state.player.name}倒是愈发会说话了！闲暇时常来此处对坐论道。”`,
       parsed: {
         mood: def.isRomance ? 'shy' : 'happy',
         relationDelta: 6,
-        innerThought: '听他这么说，心里竟有些雀跃。',
+        innerThought: '听他这般言语，心里竟有些欢喜。',
       },
     };
   }
 
-  // 5. 常规日常传音（稳定加好感）
+  // 5. 常规当面交谈
   const casualReplies = [
-    `“刚收完剑势便见玉简亮了。${state.player.name}，你近来修行可有遇到瓶颈？若有需要，只管开口。”`,
-    `“难得你主动传音来找我闲聊。九霄近来星潮涌动，你外出历练记得多备几颗丹药在纳戒里。”`,
-    `“听你说话总带着几分奇思妙想，倒让枯燥的宗门日子有趣了不少。下次见面再细聊吧。”`,
+    `“刚收完剑势便见你登门。${state.player.name}，你近来经脉吐纳可还顺畅？修行最忌急躁。”`,
+    `“九霄近来星潮涌动，外域妖兽频现，你出门历练记得多备几份金疮灵散与回灵丹。”`,
+    `“难得你亲自走这一趟。坐下饮盏清茶，说说你近来在四宗的见闻吧。”`,
   ];
   return {
     replyText: casualReplies[state.meta.turnCount % casualReplies.length],
     parsed: {
       mood: 'happy',
       relationDelta: 4,
-      innerThought: '跟他聊天总觉得轻松自在。',
+      innerThought: '与他当面闲谈，倒觉轻松自在。',
     },
   };
 }

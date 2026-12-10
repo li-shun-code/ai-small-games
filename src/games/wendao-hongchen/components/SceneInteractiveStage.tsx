@@ -31,6 +31,7 @@ import { ITEM_CATALOG, ITEM_LIST } from '../data/items';
 import { MAIN_QUEST_STEPS, MAP_SCENE_BY_ID, WORLD_REGION_BY_ID } from '../data/mainQuests';
 import { CHARACTER_OUTFITS, resolveStoryOutfit, type OutfitId } from '../data/outfits';
 import { REALMS } from '../data/world';
+import { STORY_PUZZLES } from '../engine/storyLoader';
 import { useXiuxianStore } from '../store/useXiuxianStore';
 import type { CharacterId } from '../types';
 import { AlchemyMiniGameModal } from './AlchemyMiniGameModal';
@@ -75,6 +76,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
   const startCombatEncounter = useXiuxianStore((s) => s.startCombatEncounter);
   const setTournamentOpen = useXiuxianStore((s) => s.setTournamentOpen);
   const setAuctionOpen = useXiuxianStore((s) => s.setAuctionOpen);
+  const setCultivationPanelOpen = useXiuxianStore((s) => s.setCultivationPanelOpen);
+  const setActivePuzzleId = useXiuxianStore((s) => s.setActivePuzzleId);
+  const dualCultivate = useXiuxianStore((s) => s.dualCultivate);
   const pushToast = useXiuxianStore((s) => s.pushToast);
 
   const resolveAlchemyMiniGame = useXiuxianStore((s) => s.resolveAlchemyMiniGame);
@@ -125,7 +129,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
     !(
       activeBeat &&
       (activeBeat.hidePortrait ||
-        (activeBeat.speakerLabel && /旁白|内心|吐槽|剧本杀/.test(activeBeat.speakerLabel)))
+        (activeBeat.speakerLabel && /旁白|内心|独白/.test(activeBeat.speakerLabel)))
     );
 
   const activeCharId: CharacterId = activeBeat
@@ -142,13 +146,13 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
       : activeCharRt.mood;
 
   const displaySpeakerName = storyLoading
-    ? 'AI 实时飙戏中...'
+    ? '天机推演中...'
     : activeBeat
       ? activeBeat.speakerLabel || activeCharDef.name
       : stageDialogue?.speakerName || activeCharDef.name;
 
   const displayContent = storyLoading
-    ? storyStreamingText || '正在推演穿越爆笑剧情...'
+    ? storyStreamingText || '星轨流转，正在推演红尘因果...'
     : activeBeat
       ? activeBeat.text
       : stageDialogue?.content || `你立于${scene.name}，${activeCharDef.name}正看着你。`;
@@ -169,7 +173,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
   const perks = save.player.destinyPerks ?? [];
   const newsIds = save.activeNewsIds ?? [];
   let discount = save.player.origin === 'humble_rogue' ? 0.8 : 1.0;
-  if (perks.includes('perk_pdd_master')) discount = Math.min(discount, 0.75);
+  if (perks.includes('perk_merchant_favor')) discount = Math.min(discount, 0.75);
   if (newsIds.includes('news_market_sale')) discount *= 0.85;
 
   const toggleAssist = (id: CharacterId) => {
@@ -240,6 +244,33 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
       if (!requireAp()) return;
       sfx.click();
       setRealmOpen(true);
+      return;
+    }
+    if (actionId === 'open_puzzle') {
+      sfx.click();
+      const unsolved = STORY_PUZZLES.find(
+        (p) => p.sceneId === activeSceneId && !(save.solvedPuzzleIds ?? []).includes(p.id),
+      );
+      if (unsolved) {
+        setActivePuzzleId(unsolved.id);
+      } else {
+        pushToast('此地古阵机关均已破译。', 'jade');
+      }
+      return;
+    }
+    if (actionId === 'open_auction') {
+      sfx.click();
+      setAuctionOpen(true);
+      return;
+    }
+    if (actionId === 'open_tournament') {
+      sfx.click();
+      setTournamentOpen(true);
+      return;
+    }
+    if (actionId === 'open_mentorship') {
+      sfx.click();
+      setCultivationPanelOpen(true);
       return;
     }
     performSceneAction(actionId, activeCharId);
@@ -366,8 +397,22 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                   className="gap-1 border-sky-400/40 bg-sky-950/40 text-xs text-sky-100"
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
-                  传音聊天
+                  当面论道
                 </Button>
+                {activeCharDef.isRomance && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setCharMenuOpen(false);
+                      dualCultivate(activeCharId);
+                    }}
+                    className="col-span-2 gap-1 border-fuchsia-400/45 bg-fuchsia-950/40 text-xs text-fuchsia-100"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    阴阳双修
+                  </Button>
+                )}
               </div>
 
               {charOutfits.length > 1 && (
@@ -668,6 +713,29 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                       </span>
                     </button>
                   ))}
+                  {STORY_PUZZLES.filter(
+                    (p) => p.sceneId === activeSceneId && !(save.solvedPuzzleIds ?? []).includes(p.id),
+                  ).map((puzzle) => (
+                    <button
+                      key={puzzle.id}
+                      type="button"
+                      onClick={() => {
+                        sfx.click();
+                        setActivePuzzleId(puzzle.id);
+                      }}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-indigo-400/45 bg-indigo-500/15 px-3 py-2 text-left transition hover:border-indigo-300 hover:bg-indigo-500/25 cursor-pointer"
+                    >
+                      <div>
+                        <p className="font-serif-cn text-xs font-bold text-indigo-200">
+                          古阵解密 · {puzzle.title}
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-300">推演机关，破阵得机缘</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-indigo-400/20 px-1.5 py-0.5 text-[10px] text-indigo-200">
+                        解密
+                      </span>
+                    </button>
+                  ))}
                 </div>
 
                 <form
@@ -683,7 +751,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                   <Input
                     value={aiInput}
                     onChange={(e) => setAiInput(e.target.value)}
-                    placeholder="自由输入台词或现代梗（配本地 AI 后体验更炸裂）..."
+                    placeholder="自由输入你的仙途对白与行动..."
                     disabled={storyLoading}
                     className="h-8 border-white/15 bg-black/55 text-xs text-amber-50 placeholder:text-slate-400"
                   />
@@ -739,7 +807,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         open={realmOpen}
         playerRealmIndex={save.player.realmIndex}
         hasLuckyPerk={perks.includes('perk_lucky_star')}
-        hasArchitectPerk={perks.includes('perk_architect')}
+        hasArchitectPerk={perks.includes('perk_eloquence')}
         hasRealmNewsBoost={newsIds.includes('news_realm_double')}
         onClose={() => setRealmOpen(false)}
         onFinish={(res) => {
@@ -770,7 +838,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
               <div className="flex items-center gap-2">
                 <ShoppingBag className="h-5 w-5 text-amber-300" />
                 <h3 className="font-serif-cn text-lg font-bold text-amber-200">
-                  云崖夜市 · 仙侠淘宝坊市
+                  云崖夜市 · 仙家百宝坊市
                 </h3>
                 {discount < 1 && <Badge variant="jade">折扣 {Math.round(discount * 100)}% 生效中</Badge>}
               </div>

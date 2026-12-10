@@ -1,109 +1,209 @@
-import type { OriginId, PhaseType, SpiritRootId } from '../types';
+import type { ElementType, OriginId, PhaseType, SpiritRootId } from '../types';
 
-export const REALMS = [
-  { name: '炼气', baseMaxCultivation: 100, lifespanGain: 15, hpMult: 1.0, atkMult: 1.0 },
-  { name: '筑基', baseMaxCultivation: 180, lifespanGain: 60, hpMult: 1.5, atkMult: 1.45 },
-  { name: '金丹', baseMaxCultivation: 280, lifespanGain: 150, hpMult: 2.2, atkMult: 2.1 },
-  { name: '元婴', baseMaxCultivation: 420, lifespanGain: 300, hpMult: 3.1, atkMult: 2.9 },
-  { name: '化神', baseMaxCultivation: 600, lifespanGain: 600, hpMult: 4.2, atkMult: 3.8 },
-] as const;
+export interface RealmDef {
+  index: number;
+  name: string;
+  baseMaxCultivation: number;
+  lifespanGain: number;
+  baseHp: number;
+  baseMp: number;
+  baseAtk: number;
+  baseDef: number;
+  hpMult: number;
+  atkMult: number;
+  titlePrefix: string;
+}
 
 export const REALM_STAGES = ['初期', '中期', '后期', '圆满'] as const;
 
 export const PHASE_LABELS: Record<PhaseType, string> = {
-  early: '上旬',
-  mid: '中旬',
-  late: '下旬',
+  early: '初入仙途',
+  mid: '声名鹊起',
+  late: '问道九霄',
 };
 
-export function getRealmDisplay(realmIndex: number, realmStage: number): string {
-  const realm = REALMS[Math.min(realmIndex, REALMS.length - 1)];
-  const stage = REALM_STAGES[Math.min(realmStage, REALM_STAGES.length - 1)];
-  return `${realm.name}${stage}`;
-}
+export const REALMS: RealmDef[] = [
+  { index: 0, name: '炼气', baseMaxCultivation: 160, lifespanGain: 0, baseHp: 140, baseMp: 70, baseAtk: 24, baseDef: 10, hpMult: 1.0, atkMult: 1.0, titlePrefix: '外门杂役' },
+  { index: 1, name: '筑基', baseMaxCultivation: 360, lifespanGain: 60, baseHp: 420, baseMp: 180, baseAtk: 68, baseDef: 32, hpMult: 2.6, atkMult: 2.4, titlePrefix: '内门真传' },
+  { index: 2, name: '金丹', baseMaxCultivation: 640, lifespanGain: 150, baseHp: 960, baseMp: 380, baseAtk: 145, baseDef: 72, hpMult: 5.5, atkMult: 5.0, titlePrefix: '星台真君' },
+  { index: 3, name: '元婴', baseMaxCultivation: 1020, lifespanGain: 300, baseHp: 1900, baseMp: 720, baseAtk: 280, baseDef: 140, hpMult: 11.0, atkMult: 9.5, titlePrefix: '太素老祖' },
+  { index: 4, name: '化神', baseMaxCultivation: 1500, lifespanGain: 500, baseHp: 3400, baseMp: 1200, baseAtk: 480, baseDef: 240, hpMult: 20.0, atkMult: 17.0, titlePrefix: '九霄星主' },
+];
 
-export function getStageMaxCultivation(realmIndex: number, realmStage: number): number {
-  const base = REALMS[Math.min(realmIndex, REALMS.length - 1)].baseMaxCultivation;
-  return Math.round(base * (1 + realmStage * 0.25));
-}
+export const ORIGIN_DEFS: Record<
+  OriginId,
+  {
+    id: OriginId;
+    name: string;
+    subtitle: string;
+    desc: string;
+    bonusText: string;
+    initialStones: number;
+    initialMindset: number;
+    initialCultivation: number;
+    initialAlignment: { righteous: number; cunning: number; romantic: number };
+  }
+> = {
+  sect_servant: {
+    id: 'sect_servant',
+    name: '废脉外门杂役',
+    subtitle: '惨淡起步 · 隐忍蓄势',
+    desc: '三年前遭同门暗算夺走筑基机缘，灵脉受损贬为劈柴挑水杂役，怀揣一块残缺古玉盘受尽白眼。',
+    bonusText: '初始灵石 20 · 开局经脉暗伤 · 残缺伪灵根',
+    initialStones: 20,
+    initialMindset: 58,
+    initialCultivation: 5,
+    initialAlignment: { righteous: 6, cunning: 2, romantic: 0 },
+  },
+  humble_rogue: {
+    id: 'humble_rogue',
+    name: '带伤寒门散修',
+    subtitle: '九死一生 · 机变求存',
+    desc: '山野逃亡身中寒毒暗伤，散尽家财勉强拜入外门求一线生机，深谙江湖人心险恶。',
+    bonusText: '初始灵石 30 · 开局经脉暗伤 · 残缺伪灵根',
+    initialStones: 30,
+    initialMindset: 55,
+    initialCultivation: 10,
+    initialAlignment: { righteous: 0, cunning: 8, romantic: 2 },
+  },
+  clan_branch: {
+    id: 'clan_branch',
+    name: '破落世家旁支',
+    subtitle: '族灭被逐 · 血仇在心',
+    desc: '昔日仙族覆灭后被逐出族谱，身无长物，仅靠祖传残缺太素星盘残玉流落外门苟活。',
+    bonusText: '初始灵石 25 · 开局经脉暗伤 · 残缺伪灵根',
+    initialStones: 25,
+    initialMindset: 60,
+    initialCultivation: 8,
+    initialAlignment: { righteous: 2, cunning: 4, romantic: 6 },
+  },
+};
 
 export const ORIGINS: Record<
   OriginId,
-  { name: string; desc: string; spiritStones: number; mindset: number; bonusText: string }
+  (typeof ORIGIN_DEFS)[OriginId] & { spiritStones: number; mindset: number }
 > = {
   sect_servant: {
-    name: '体制内摸鱼老油条',
-    desc: '穿越前深谙“汇报靠画饼、干活靠摸鱼”的职场兵法，进宗门三天就和长老、师姐混成自己人。',
-    spiritStones: 80,
-    mindset: 78,
-    bonusText: '初始心境 +18，沈砚秋 & 姜知微初始好感 +6',
+    ...ORIGIN_DEFS.sect_servant,
+    spiritStones: ORIGIN_DEFS.sect_servant.initialStones,
+    mindset: ORIGIN_DEFS.sect_servant.initialMindset,
   },
   humble_rogue: {
-    name: '拼夕夕砍价带货王',
-    desc: '穿越前靠一张嘴把九块九包邮砍到倒贴运费，到了云崖夜市一眼看穿奸商套路。',
-    spiritStones: 140,
-    mindset: 65,
-    bonusText: '启动灵石 140，云崖夜市购物自带 8 折，谢扶光初始好感 +6',
+    ...ORIGIN_DEFS.humble_rogue,
+    spiritStones: ORIGIN_DEFS.humble_rogue.initialStones,
+    mindset: ORIGIN_DEFS.humble_rogue.initialMindset,
   },
   clan_branch: {
-    name: '熬夜卷王程序员',
-    desc: '通宵改完第 99 版需求后眼前一黑穿进修仙界，把打坐吐纳当后台脚本挂机跑。',
-    spiritStones: 110,
-    mindset: 68,
-    bonusText: '自带护心丹×2，修炼/炼丹修为收益 +15%',
+    ...ORIGIN_DEFS.clan_branch,
+    spiritStones: ORIGIN_DEFS.clan_branch.initialStones,
+    mindset: ORIGIN_DEFS.clan_branch.initialMindset,
+  },
+};
+
+export const SPIRIT_ROOT_DEFS: Record<
+  SpiritRootId,
+  {
+    id: SpiritRootId;
+    name: string;
+    element: ElementType;
+    desc: string;
+    bonusText: string;
+    cultivationMult: number;
+    combatAtkMult: number;
+  }
+> = {
+  sword: {
+    id: 'sword',
+    name: '庚金剑脉（残）',
+    element: 'metal',
+    desc: '天生锐金剑骨，虽开局残缺滞涩，洗髓重铸后攻伐无双。',
+    bonusText: '金属性 · 攻伐 +10%',
+    cultivationMult: 1.0,
+    combatAtkMult: 1.1,
+  },
+  fire_wood: {
+    id: 'fire_wood',
+    name: '丹木灵脉（残）',
+    element: 'wood',
+    desc: '木火相生，亲近百草与丹火，炼丹控火与气血续航占优。',
+    bonusText: '木属性 · 炼丹与吐纳亲和',
+    cultivationMult: 1.05,
+    combatAtkMult: 1.0,
+  },
+  thunder: {
+    id: 'thunder',
+    name: '玄水雷脉（残）',
+    element: 'water',
+    desc: '灵力绵长，日后渡劫洗髓有极大机缘觉醒稀有雷灵根。',
+    bonusText: '水属性 · 灵力绵长',
+    cultivationMult: 1.02,
+    combatAtkMult: 1.05,
+  },
+  chaos: {
+    id: 'chaos',
+    name: '太素星脉（残）',
+    element: 'earth',
+    desc: '与怀中残缺太素星盘隐隐共鸣，前期最难引气，启封后成长无限。',
+    bonusText: '土属性 · 后期星盘契合极高',
+    cultivationMult: 0.96,
+    combatAtkMult: 1.04,
   },
 };
 
 export const SPIRIT_ROOTS: Record<
   SpiritRootId,
-  { name: string; desc: string; cultivationBonus: number; speedBonus: number }
+  (typeof SPIRIT_ROOT_DEFS)[SpiritRootId] & { speedBonus: number; cultivationBonus: number }
 > = {
-  sword: {
-    name: '寒星剑骨',
-    desc: '剑意通明、出手比抢演唱会门票还快，破敌先手拉满。',
-    cultivationBonus: 1.08,
-    speedBonus: 12,
-  },
-  fire_wood: {
-    name: '青焰木灵',
-    desc: '亲和灵草丹火，别人炼丹炸炉，你像做手冲咖啡一样稳。',
-    cultivationBonus: 1.15,
-    speedBonus: 5,
-  },
-  thunder: {
-    name: '紫霄雷脉',
-    desc: '自带避雷针体质，渡劫稳如老狗，战斗爆发极高。',
-    cultivationBonus: 1.1,
-    speedBonus: 9,
-  },
-  chaos: {
-    name: '太素星脉',
-    desc: '与穿越自带的“折叠屏传音玉简”天然共鸣，越往后期越离谱。',
-    cultivationBonus: 1.18,
-    speedBonus: 7,
-  },
+  sword: { ...SPIRIT_ROOT_DEFS.sword, speedBonus: 12, cultivationBonus: SPIRIT_ROOT_DEFS.sword.cultivationMult },
+  fire_wood: { ...SPIRIT_ROOT_DEFS.fire_wood, speedBonus: 8, cultivationBonus: SPIRIT_ROOT_DEFS.fire_wood.cultivationMult },
+  thunder: { ...SPIRIT_ROOT_DEFS.thunder, speedBonus: 15, cultivationBonus: SPIRIT_ROOT_DEFS.thunder.cultivationMult },
+  chaos: { ...SPIRIT_ROOT_DEFS.chaos, speedBonus: 10, cultivationBonus: SPIRIT_ROOT_DEFS.chaos.cultivationMult },
 };
 
-export const LOCATIONS = [
-  { id: '太素星台', sect: '太素观星阁', desc: '绝崖云海之巅，古星盘阵纹在此流转。' },
-  { id: '百草悬圃', sect: '太素观星阁', desc: '云雾缭绕的悬崖药圃，姜知微培育奇花之地。' },
-  { id: '云崖夜市', sect: '太素观星阁外坊', desc: '灯火通明的山门坊市，散修与客卿云集。' },
-  { id: '剑雪峰', sect: '太素观星阁', desc: '终年飘雪的古剑台，沈砚秋常在此守阵练剑。' },
-  { id: '演武场', sect: '太素观星阁', desc: '星海盘龙擂台，宗门试炼与讨妖悬赏之地。' },
-] as const;
+export const REALM_LOCATIONS: string[] = [
+  '太素星台',
+  '百草悬圃',
+  '剑雪峰',
+  '云崖夜市',
+  '天机器阁',
+  '观星秘阁',
+  '绯月大殿',
+];
 
-export function getRelationStageLabel(relation: number, isRomance: boolean, daoCompanion: boolean): {
-  label: string;
-  tone: 'enemy' | 'cold' | 'neutral' | 'warm' | 'bond';
-} {
-  if (daoCompanion && isRomance && relation >= 60) {
-    return { label: '结契道侣', tone: 'bond' };
-  }
-  if (relation <= -60) return { label: isRomance ? '决裂反目' : '不死不休', tone: 'enemy' };
-  if (relation <= -20) return { label: isRomance ? '疏离冷漠' : '心生嫌隙', tone: 'cold' };
-  if (relation < 20) return { label: isRomance ? '陌路初逢' : '泛泛之交', tone: 'neutral' };
-  if (relation < 40) return { label: isRomance ? '初识有缘' : '投缘好友', tone: 'warm' };
-  if (relation < 60) return { label: isRomance ? '红颜知己' : '莫逆挚友', tone: 'warm' };
-  if (relation < 80) return { label: isRomance ? '情根深种' : '生死之交', tone: 'bond' };
-  return { label: isRomance ? '待结道契' : '过命兄弟', tone: 'bond' };
+export function formatRealmLabel(realmIndex: number, realmStage: number): string {
+  const r = REALMS[Math.min(REALMS.length - 1, Math.max(0, realmIndex))];
+  const stage = REALM_STAGES[Math.min(REALM_STAGES.length - 1, Math.max(0, realmStage))];
+  return `${r.name}${stage}`;
+}
+
+export const getRealmDisplay = formatRealmLabel;
+
+export function getMaxCultivationFor(realmIndex: number, realmStage: number): number {
+  const r = REALMS[Math.min(REALMS.length - 1, Math.max(0, realmIndex))];
+  return Math.round(r.baseMaxCultivation * (1 + realmStage * 0.35));
+}
+
+export const getStageMaxCultivation = getMaxCultivationFor;
+
+export function formatRelationTier(relation: number): { label: string; colorClass: string } {
+  if (relation >= 85) return { label: '生死相托', colorClass: 'text-rose-300' };
+  if (relation >= 60) return { label: '倾心相许', colorClass: 'text-amber-300' };
+  if (relation >= 35) return { label: '互生信任', colorClass: 'text-emerald-300' };
+  if (relation >= 15) return { label: '略有印象', colorClass: 'text-sky-300' };
+  if (relation >= -10) return { label: '陌生冷淡', colorClass: 'text-slate-300' };
+  return { label: '心生嫌隙', colorClass: 'text-red-400' };
+}
+
+export function getRelationStageLabel(
+  relation: number,
+  isRomance?: boolean,
+  daoCompanion?: boolean,
+): { label: string; tone: 'enemy' | 'neutral' | 'warm' | 'bond' } {
+  if (daoCompanion) return { label: '结契道侣', tone: 'bond' };
+  if (relation >= 85) return { label: isRomance ? '生死相托' : '生死之交', tone: 'bond' };
+  if (relation >= 60) return { label: isRomance ? '倾心相许' : '莫逆之交', tone: 'bond' };
+  if (relation >= 35) return { label: '互生信任', tone: 'warm' };
+  if (relation >= 15) return { label: '略有印象', tone: 'warm' };
+  if (relation >= -10) return { label: '陌生冷淡', tone: 'neutral' };
+  return { label: '心生嫌隙', tone: 'enemy' };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mail, Sparkles, X } from 'lucide-react';
+import { Mail, Maximize2, RotateCw, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { sfx } from '@/core/sfx';
 import { CHAPTERS } from './data/chapters';
@@ -10,6 +10,8 @@ import { BreakthroughTribulationModal } from './components/BreakthroughTribulati
 import { CaveAndArtifactModal } from './components/CaveAndArtifactModal';
 import { CeremonyOverlay, type CeremonyEvent } from './components/CeremonyOverlay';
 import { CharacterSetupModal } from './components/CharacterSetupModal';
+import { CultivationSystemModal } from './components/CultivationSystemModal';
+import { DualCultivationModal } from './components/DualCultivationModal';
 import { EndingOverlayModal } from './components/EndingOverlayModal';
 import { LeftCharacterPanel } from './components/LeftCharacterPanel';
 import { OnmyojiCombatModal } from './components/OnmyojiCombatModal';
@@ -22,9 +24,11 @@ import { SceneInteractiveStage } from './components/SceneInteractiveStage';
 import { SectWorldMap } from './components/SectWorldMap';
 import { ShuraEventModal } from './components/ShuraEventModal';
 import { StoryFlowDialog } from './components/StoryFlowDialog';
+import { StoryPuzzleModal } from './components/StoryPuzzleModal';
 import { TopStatusBar } from './components/TopStatusBar';
 import { TournamentModal } from './components/TournamentModal';
 import { VideoCutsceneOverlay } from './components/VideoCutsceneOverlay';
+import { PhaserStageCanvas } from './engine/PhaserStageCanvas';
 import { usePortraitStore } from './store/usePortraitStore';
 import { useXiuxianStore } from './store/useXiuxianStore';
 
@@ -78,6 +82,7 @@ export default function WendaoGamePage() {
   const [studioOpen, setStudioOpen] = useState(false);
   const [storyFlowOpen, setStoryFlowOpen] = useState(false);
   const [ceremony, setCeremony] = useState<CeremonyEvent | null>(null);
+  const [dismissPortraitTip, setDismissPortraitTip] = useState(false);
 
   const prevRealmRef = useRef<string | null>(null);
   const prevChapterRef = useRef<number | null>(null);
@@ -102,7 +107,6 @@ export default function WendaoGamePage() {
     };
   }, [loadCustomPortraits, autoResumeSave, persistCurrentSaveSync]);
 
-  // 监测渡劫破境、章节推进、道侣结契，自动触发全屏仪式感过场演出
   useEffect(() => {
     if (!save) return;
     const realmStr = getRealmDisplay(save.player.realmIndex, save.player.realmStage);
@@ -127,7 +131,7 @@ export default function WendaoGamePage() {
         kind: 'dao_companion',
         subtitle: '红 尘 结 契',
         title: `与 ${name} 结为道侣`,
-        detail: `双星同辉，山海为证。此后仙途风雪与斗法助战，${name}都将与你心意相通、解锁终极合击！`,
+        detail: `双星同辉，山海为证。此后仙途风雪与斗法助战，${name}都将与你心意相通、并肩同行！`,
       });
     } else if (prevChapterRef.current !== null && chapterNum > prevChapterRef.current) {
       const ch = CHAPTERS.find((c) => c.chapter === chapterNum);
@@ -147,6 +151,19 @@ export default function WendaoGamePage() {
     prevDaoCountRef.current = daoIds.length;
   }, [save]);
 
+  const handleRequestLandscapeFullscreen = async () => {
+    try {
+      await document.documentElement.requestFullscreen();
+      const orient = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
+      if (orient?.lock) {
+        await orient.lock('landscape').catch(() => undefined);
+      }
+    } catch {
+      // ignore if unsupported
+    }
+    setDismissPortraitTip(true);
+  };
+
   if (!save) {
     return (
       <div className="theme-xianxia relative min-h-[100dvh] overflow-x-hidden bg-background text-foreground">
@@ -160,11 +177,43 @@ export default function WendaoGamePage() {
 
   return (
     <div className="theme-xianxia relative flex min-h-[100dvh] flex-col overflow-x-hidden bg-background text-foreground">
-      {/* 全屏动态仙侠实景画布 */}
+      {/* 全屏动态仙侠实景背景 + Phaser 3 场景粒子舞台层 */}
       <SceneCanvasBackdrop
         location={activeSceneId ? save.story.location : '太素星台'}
         sceneId={activeSceneId}
       />
+      <div className="pointer-events-none fixed inset-0 z-0 opacity-75">
+        <PhaserStageCanvas mode="scene" sceneId={activeSceneId} />
+      </div>
+
+      {/* 移动端竖屏提示横屏全屏浮层（小屏竖屏时显示，可一键全屏横屏或继续） */}
+      {!dismissPortraitTip && (
+        <div className="fixed inset-0 z-[60] hidden flex-col items-center justify-center bg-[#060914]/95 p-6 text-center backdrop-blur-md max-md:portrait:flex">
+          <RotateCw className="mb-3 h-10 w-10 animate-spin text-amber-300" style={{ animationDuration: '6s' }} />
+          <h3 className="font-serif-cn text-lg font-bold text-amber-100">建议横屏全屏畅游《问道红尘》</h3>
+          <p className="mt-2 max-w-xs text-xs leading-relaxed text-slate-300">
+            本作为 16:9 横屏仙侠舞台设计，横屏全屏可完整欣赏全员动态立绘、Phaser 3 双修特效与斗法战场。
+          </p>
+          <div className="mt-5 flex flex-col gap-2.5 w-full max-w-xs">
+            <Button
+              size="lg"
+              onClick={handleRequestLandscapeFullscreen}
+              className="gap-2 bg-gradient-to-r from-amber-500 to-yellow-300 font-serif-cn font-bold text-slate-950"
+            >
+              <Maximize2 className="h-4 w-4" />
+              开启全屏横屏体验
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setDismissPortraitTip(true)}
+              className="text-xs text-slate-400 hover:text-amber-200"
+            >
+              暂保持当前屏幕继续
+            </Button>
+          </div>
+        </div>
+      )}
 
       <TopStatusBar
         onOpenSave={() => setSaveDialogOpen(true)}
@@ -200,7 +249,6 @@ export default function WendaoGamePage() {
         </div>
       )}
 
-      {/* 主区域：移除 z-10 避免创建层叠上下文遮挡内部 fixed z-50 弹窗 */}
       <main className="relative flex flex-1 flex-col">
         {activeSceneId ? (
           <SceneInteractiveStage
@@ -214,7 +262,7 @@ export default function WendaoGamePage() {
         )}
       </main>
 
-      {/* 结旬休整 · 红颜搞笑传音飞书弹窗 */}
+      {/* 结旬休整 · 宗门飞书弹窗 */}
       {activeLetter && (
         <div
           onClick={dismissLetter}
@@ -236,7 +284,7 @@ export default function WendaoGamePage() {
               <div>
                 <p className="flex items-center gap-1.5 text-xs text-amber-300">
                   <Mail className="h-3.5 w-3.5" />
-                  结旬休整 · 精力已回满 3/3
+                  结旬休整 · 气血精力已回满
                 </p>
                 <h3 className="font-serif-cn text-lg font-bold text-amber-100">
                   {activeLetter.title}
@@ -257,13 +305,13 @@ export default function WendaoGamePage() {
               onClick={dismissLetter}
               className="mt-4 w-full bg-gradient-to-r from-amber-500 to-amber-300 font-serif-cn font-bold text-slate-950"
             >
-              笑纳礼单 · 开启新一旬！
+              收下礼单 · 开启新一旬
             </Button>
           </div>
         </div>
       )}
 
-      {/* 左侧滑出抽屉：红颜谱 / 宗门人物志 / 纳戒 */}
+      {/* 左侧滑出抽屉：红颜谱 / 人物志 / 纳戒 */}
       {rosterDrawerOpen && (
         <div
           onClick={() => setRosterDrawerOpen(false)}
@@ -294,7 +342,7 @@ export default function WendaoGamePage() {
         </div>
       )}
 
-      {/* 右侧滑出抽屉：传音玉简（全员实时 AI 聊天与赠礼） */}
+      {/* 右侧滑出抽屉：当面论道与赠礼 */}
       {chatDrawerOpen && (
         <div
           onClick={() => setChatDrawerOpen(false)}
@@ -324,7 +372,11 @@ export default function WendaoGamePage() {
       <CeremonyOverlay ceremony={ceremony} onClose={() => setCeremony(null)} />
       <OnmyojiCombatModal />
 
-      {/* 新增：精选4个视频CG过场、爆笑BE/正式结局结算卡、道侣吃醋修罗场 */}
+      {/* 新增：修炼录（装备/功法/拜师/丹炉）、Phaser 3 双修演出、古阵解密 */}
+      <CultivationSystemModal />
+      <DualCultivationModal />
+      <StoryPuzzleModal />
+
       <VideoCutsceneOverlay cutsceneId={activeCutsceneId} onClose={dismissCutscene} />
       <ShuraEventModal pair={activeShuraPair} onResolve={resolveShuraEvent} />
       <EndingOverlayModal
@@ -338,7 +390,6 @@ export default function WendaoGamePage() {
         }}
       />
 
-      {/* 扩展玩法弹窗：三步渡劫、灵宠仙苑、洞府法宝、九霄大比、珍宝阁拍卖行 */}
       <BreakthroughTribulationModal
         open={tribulationOpen}
         nextRealmIndex={save.player.realmIndex + 1}
@@ -382,7 +433,7 @@ export default function WendaoGamePage() {
         xieRelation={save.characters.xie_fuguang?.relation ?? 0}
         cunningScore={save.player.alignment.cunning}
         hasArchitectOrPartyPerk={Boolean(
-          save.player.destinyPerks?.some((p) => p === 'perk_architect' || p === 'perk_party_a'),
+          save.player.destinyPerks?.some((p) => p === 'perk_merchant_favor' || p === 'perk_eloquence'),
         )}
         onClose={() => setAuctionOpen(false)}
         onWinLot={winAuctionLot}

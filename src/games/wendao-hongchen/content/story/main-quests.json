@@ -1,0 +1,1297 @@
+{
+  "schemaVersion": 2,
+  "title": "问道红尘 · 九霄长生录",
+  "style": "pure_classical_xianxia",
+  "timeLimitCycles": null,
+  "acts": [
+    { "act": 1, "title": "第一幕 · 废脉杂役，受尽冷眼" },
+    { "act": 2, "title": "第二幕 · 绝境启封，初露锋芒" },
+    { "act": 3, "title": "第三幕 · 寒潭洗髓，演武夺魁" },
+    { "act": 4, "title": "第四幕 · 剑冢传功，魔宫风云" },
+    { "act": 5, "title": "第五幕 · 逆天改命，镇压星渊" }
+  ],
+  "steps": [
+    {
+      "index": 0,
+      "act": 1,
+      "actTitle": "第一幕 · 废脉杂役，受尽冷眼",
+      "title": "杂役受辱：雪阶碎碗，残玉生尘",
+      "cutsceneId": "opening_transmigrate",
+      "introScene": "taisu_terrace",
+      "introBeats": [
+        {
+          "speakerId": "shen_yanqiu",
+          "speakerLabel": "旁白 · 太素外门寒冬",
+          "mood": "neutral",
+          "hidePortrait": true,
+          "text": "腊月朔风如刀，卷着碎雪刮过太素星台外的青石长阶。你穿着洗得发白的凡品粗布杂役袍，忍着胸口隐隐作痛的经脉暗伤，一步一顿地将沉重的冰桶提上山阶。三年前那场变故毁了你的灵根，也让你从原本可期仙途的弟子沦为外门最卑微的杂役。"
+        },
+        {
+          "speakerId": "lu_hanzhou",
+          "mood": "angry",
+          "text": "“滚开，好狗不挡道！”一只镶金云靴毫不留情地踹翻了你脚边的药碗，温热的劣质草药汤瞬间泼洒在雪地里，冒起一缕惨淡白烟。内门剑坪弟子陆寒舟负手立在石阶上方，居高临下地睨着你，眼中满是不加掩饰的轻蔑，“一个残缺伪灵根的废人，也配在太素星台外晃悠？这个月的月例灵石，执事堂已经替你扣了三成去补修山道。”"
+        },
+        {
+          "speakerId": "lu_hanzhou",
+          "speakerLabel": "旁白 · 囊中羞涩",
+          "mood": "worried",
+          "hidePortrait": true,
+          "text": "你垂在袖中的五指死死攥紧，指节泛白，却不得不压下胸中翻涌的怒意。以你如今炼气一层、身带旧伤的微末修为，连陆寒舟随意一记剑气都接不下。怀里唯一称得上值钱的，只有那块贴身藏着、布满裂纹的冰凉残玉——太素星盘残片。"
+        },
+        {
+          "speakerId": "shen_yanqiu",
+          "mood": "neutral",
+          "text": "霜雪剑意掠过长阶，一袭素白银纹剑袍的沈砚秋缓步而来。她未曾替你出头，只淡漠地扫了陆寒舟一眼，声音清冷如孤峰寒泉：“星台重地，休得喧哗。陆师弟，剑坪晨课已过半刻。”"
+        },
+        {
+          "speakerId": "shen_yanqiu",
+          "mood": "neutral",
+          "text": "待陆寒舟冷哼离去，沈砚秋才将目光落在你沾满雪泥的衣袖上，语气公事公办，听不出半分怜悯：“外门执事报备，东侧百草悬圃今晨缺人采收星露草。日落之前，你亲赴百草悬圃采齐一匣星露草交差，若敢懈怠，按门规逐出外门。”"
+        },
+        {
+          "speakerId": "shen_yanqiu",
+          "speakerLabel": "你的心境",
+          "mood": "worried",
+          "hidePortrait": true,
+          "text": "这便是修仙界的规矩——无权无势、修为低微，便连一口热药都保不住。你默默拾起残破陶片，摸了摸兜里仅剩的二十余块碎灵石，暗自发誓：今日所受之辱，他日必百倍奉还。眼下唯有先活下去，攒下第一笔灵石与修为！"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "隐忍蓄势",
+          "label": "“弟子领命，日落前定将星露草妥善送到。”",
+          "replyBeats": [
+            {
+              "speakerId": "shen_yanqiu",
+              "mood": "neutral",
+              "text": "沈砚秋微微颔首，清冷眸光在你略显单薄却挺直的背影上停留了一瞬：“不卑不亢，倒比寻常只知怨天尤人的杂役沉得住气。去吧，东崖石阶结冰，莫要失足。”"
+            }
+          ],
+          "relationBonus": 4,
+          "alignmentKey": "righteous"
+        },
+        {
+          "styleTag": "冷锋暗藏",
+          "label": "“多谢师姐派差。今日雪阶这一脚，我记下了。”",
+          "replyBeats": [
+            {
+              "speakerId": "shen_yanqiu",
+              "mood": "surprised",
+              "text": "沈砚秋眉峰微挑，似是未料到一名伪灵根杂役竟敢生出这般锋芒。她淡淡道：“修仙界唯以实力论高低。若无破境之能，记恨不过自取其辱。先活着把差事办妥再说。”"
+            }
+          ],
+          "relationBonus": 3,
+          "alignmentKey": "cunning"
+        },
+        {
+          "styleTag": "温言求稳",
+          "label": "“请问师姐，若采得品相上佳的星露草，可能多换两块灵石买疗伤散？”",
+          "replyBeats": [
+            {
+              "speakerId": "shen_yanqiu",
+              "mood": "neutral",
+              "text": "她目光微不可察地扫过你苍白的脸色，从袖中取出一张外门采药木牌抛给你：“太素观星阁赏罚分明。若成色上品，自可按例多领十块碎灵石。拿去交差吧。”"
+            }
+          ],
+          "relationBonus": 5,
+          "alignmentKey": "romantic"
+        }
+      ],
+      "objectiveSummary": "先打坐体悟炼气之艰，再亲赴「百草悬圃」采摘星露草交差",
+      "nextCtaLabel": "前往【百草悬圃】采摘星露草",
+      "targetScene": "herb_garden",
+      "highlightAction": "gather_herb",
+      "completionRules": {
+        "allOf": [
+          { "type": "flag", "key": "q1_herb_gathered" }
+        ]
+      },
+      "turnInScene": "herb_garden",
+      "turnInBeats": [
+        {
+          "speakerId": "jiang_zhiwei",
+          "speakerLabel": "百草悬圃 · 晨雾药香",
+          "mood": "neutral",
+          "hidePortrait": true,
+          "text": "沿着结霜的悬崖小径来到百草悬圃，你强忍着经脉隐痛，仔细挑拣露珠未散的星露草装入木匣。因灵根残缺、引气滞涩，采完一匣竟已累得额头渗出冷汗。"
+        },
+        {
+          "speakerId": "jiang_zhiwei",
+          "mood": "worried",
+          "text": "“呀，你的手怎么抖得这么厉害？”一道温婉柔和的嗓音从药架后传来。碧青药裙的少女姜知微端着药筛走近，见你衣衫单薄、唇色发白，杏眼里泛起真切的关切，“你便是外门被克扣月例的那位师弟吧？先歇一口气，喝口温灵水暖暖经脉。”"
+        },
+        {
+          "speakerId": "nangong_qingtan",
+          "mood": "neutral",
+          "text": "药亭深处，一袭素白金边道袍、头戴白玉莲花冠的百草谷丹圣南宫青檀缓步走出，目光如水般拂过你手中整齐无损的灵草，温声道：“手法稳而不躁，惜草如命。只是你体内寒毒暗伤缠身，单靠打坐难以寸进，若懂得亲手开炉炼丹，或许能寻到一线生机。”"
+        },
+        {
+          "speakerId": "jiang_zhiwei",
+          "mood": "angry",
+          "text": "话音未落，药圃石门外忽然传来一阵尖酸的喝骂！外门药房管事带着两名弟子气势汹汹冲进来，一把指住你的鼻子：“好啊！昨晚灵药库丢了三株赤阳草，今早一查只有你这废脉杂役鬼鬼祟祟在悬圃徘徊！来人，将他押去戒律堂！”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 35,
+        "spiritStones": 20,
+        "relationBonus": { "jiang_zhiwei": 6, "shen_yanqiu": 3 },
+        "flag": "q1_done"
+      }
+    },
+    {
+      "index": 1,
+      "act": 1,
+      "actTitle": "第一幕 · 废脉杂役，受尽冷眼",
+      "title": "药谷冤案：供词查伪，初开残炉",
+      "introScene": "herb_garden",
+      "introBeats": [
+        {
+          "speakerId": "jiang_zhiwei",
+          "mood": "angry",
+          "text": "“休得血口喷人！”姜知微拦在你身前，气得脸颊微红，“师弟辰时才上悬圃采星露草，怎会偷昨晚灵药库的赤阳草？”"
+        },
+        {
+          "speakerId": "nangong_qingtan",
+          "mood": "neutral",
+          "text": "南宫青檀神色淡定，拂袖压住嘈杂：“百草悬圃规矩森严，绝不冤枉好人，亦不纵容宵小。昨夜值守药库的三名外门弟子皆在此处，现场尚留有药渣与时辰印记。小友，你若真清白，便自己当众盘问三人供词、指认破绽吧。”"
+        },
+        {
+          "speakerId": "jiang_zhiwei",
+          "mood": "worried",
+          "text": "姜知微悄悄塞给你一尊虽有裂纹却尚能引火的【青铜残炉】，低声叮嘱：“先动脑揪出真正的窃药内鬼洗清冤屈，再用这尊残炉亲手炼出一枚最基础的回春散或聚气丹，管事便再无借口刁难你！”"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "冷静查证",
+          "label": "“身正不怕影子斜，请丹圣作证，弟子愿当众核验三人供词！”",
+          "replyBeats": [
+            {
+              "speakerId": "nangong_qingtan",
+              "mood": "happy",
+              "text": "南宫青檀眼底掠过一丝赞许：“临危不乱，颇具丹修静气。去查吧，若能水落石出，本座准你借百草谷药火开炉试丹。”"
+            }
+          ],
+          "relationBonus": 5,
+          "alignmentKey": "righteous"
+        },
+        {
+          "styleTag": "锐利反击",
+          "label": "“谁急着给我扣罪名，谁心里最发虚。管事，待会儿揪出真凶，你可别护短。”",
+          "replyBeats": [
+            {
+              "speakerId": "jiang_zhiwei",
+              "mood": "happy",
+              "text": "外门管事脸色一沉，姜知微却悄悄冲你竖起大拇指：“说得解气！我帮你盯着他们，不许他们串供！”"
+            }
+          ],
+          "relationBonus": 6,
+          "alignmentKey": "cunning"
+        },
+        {
+          "styleTag": "感念相护",
+          "label": "“多谢姜师姐仗义执言，这份人情我铭记于心，定不让你白费心思。”",
+          "replyBeats": [
+            {
+              "speakerId": "jiang_zhiwei",
+              "mood": "shy",
+              "text": "姜知微耳尖微红，轻声道：“同门之间本就该互相照应嘛。快仔细看供词里的破绽，可别猜错了被管事趁机罚扣灵石！”"
+            }
+          ],
+          "relationBonus": 7,
+          "alignmentKey": "romantic"
+        }
+      ],
+      "objectiveSummary": "破解【药谷窃药供词查伪】洗清冤屈，并用炼丹炉完成初次控火炼丹",
+      "nextCtaLabel": "查明窃药真凶并开炉炼丹",
+      "targetScene": "herb_garden",
+      "highlightAction": "refine_pill",
+      "puzzleId": "puzzle_herb_theft",
+      "completionRules": {
+        "allOf": [
+          { "type": "flag", "key": "puzzle_herb_theft_solved" },
+          { "type": "flag", "key": "q2_pill_refined" }
+        ]
+      },
+      "turnInScene": "herb_garden",
+      "turnInBeats": [
+        {
+          "speakerId": "nangong_qingtan",
+          "speakerLabel": "真相大白 · 初丹出炉",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "你一针见血地指出涉案弟子口供与赤阳草遇露变色的铁证矛盾，真凶当场瘫软认罪，外门管事灰头土脸地告退。随后你以青铜残炉稳住文武火候，虽炉身斑驳，却硬生生炼出了药香纯正的丹药！"
+        },
+        {
+          "speakerId": "nangong_qingtan",
+          "mood": "happy",
+          "text": "南宫青檀接过瓷瓶轻嗅，颔首道：“以凡品残炉尚能控火不炸，你心智与悟性远胜寻常外门弟子。日后若踏入炼气后期，可来百草悬圃拜见本座，问询丹道传承。”"
+        },
+        {
+          "speakerId": "wen_qingci",
+          "mood": "worried",
+          "text": "刚走出药圃，藏经阁守阁师姐温清辞手持竹卷匆匆赶来，素雅清秀的眉眼间带着几分关切：“师弟小心！陆寒舟得知你洗清了冤屈，竟买通考核执事，在明日外门大考的【五行石门】上动了手脚，还把你派去了妖狼出没的【云崖荒坡】！”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 45,
+        "spiritStones": 35,
+        "itemId": "ningqi_pill",
+        "relationBonus": { "jiang_zhiwei": 6, "wen_qingci": 5 },
+        "flag": "q2_done"
+      }
+    },
+    {
+      "index": 2,
+      "act": 1,
+      "actTitle": "第一幕 · 废脉杂役，受尽冷眼",
+      "title": "外门暗算：五行石门与荒坡血战",
+      "introScene": "wild_cliff_slope",
+      "introBeats": [
+        {
+          "speakerId": "wen_qingci",
+          "speakerLabel": "九霄外域 · 云崖荒坡暗门",
+          "mood": "worried",
+          "hidePortrait": true,
+          "text": "寒风卷着枯草掠过荒坡。外门考核的试炼石门紧闭，五座阵眼灵石被恶意打乱，若强行推门必遭五行反噬。温清辞临行前塞给你的半页古籍上，正记着五行相生相克之法。"
+        },
+        {
+          "speakerId": "lu_hanzhou",
+          "mood": "angry",
+          "text": "不远处乱石岗上，陆寒舟抱着长剑冷笑观望：“废脉杂役，既破不开五行石门，又打不过荒坡上的星煞妖狼——乖乖交出外门玉牌滚下山去，兴许还能留条性命！”"
+        },
+        {
+          "speakerId": "shen_yanqiu",
+          "speakerLabel": "严峻警告",
+          "mood": "worried",
+          "hidePortrait": true,
+          "text": "石门之外，【云崖星煞妖狼】目露凶光、獠牙森寒。此刻你身带旧伤、装备寒酸，务必先破解【五行灵脉归位阵】取回考核护身符，并备齐回血散、磨砺修为再行迎战，切莫轻敌送命！"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "沉着破阵",
+          "label": "“区区五行暗手，也想挡我仙途？先破石门，再斩妖狼！”",
+          "replyBeats": [
+            {
+              "speakerId": "wen_qingci",
+              "mood": "happy",
+              "text": "温清辞站在远处松影下轻声颔首：“记住古籍所言——金生水、水生木、木生火、火生土、土生金，切忌相克之位。”"
+            }
+          ],
+          "relationBonus": 5,
+          "alignmentKey": "righteous"
+        },
+        {
+          "styleTag": "以牙还牙",
+          "label": "“陆寒舟，等我提着妖狼首级回来，你最好把这番话咽回肚子里。”",
+          "replyBeats": [
+            {
+              "speakerId": "lu_hanzhou",
+              "mood": "angry",
+              "text": "陆寒舟嗤笑一声：“大言不惭！等你死在妖狼爪下，看谁替你收尸！”"
+            }
+          ],
+          "relationBonus": 4,
+          "alignmentKey": "cunning"
+        },
+        {
+          "styleTag": "稳健备战",
+          "label": "“好汉不吃眼前亏，我先破阵摸清妖狼虚实，丹药备足再开战。”",
+          "replyBeats": [
+            {
+              "speakerId": "shen_yanqiu",
+              "mood": "neutral",
+              "text": "暗中巡山的沈砚秋微不可察地点了点头：“知己知彼，方能百战不殆。”"
+            }
+          ],
+          "relationBonus": 4,
+          "alignmentKey": "righteous"
+        }
+      ],
+      "objectiveSummary": "破解【五行灵脉归位阵】，并在「云崖荒坡」击败【云崖星煞妖狼】",
+      "nextCtaLabel": "破解五行石门并迎战云崖星煞妖狼",
+      "targetScene": "wild_cliff_slope",
+      "highlightAction": "fight_wild_boss",
+      "targetEncounterId": "cliff_wolf",
+      "puzzleId": "puzzle_wuxing_gate",
+      "completionRules": {
+        "allOf": [
+          { "type": "flag", "key": "puzzle_wuxing_gate_solved" },
+          { "type": "flag", "key": "defeated_cliff_wolf" }
+        ]
+      },
+      "turnInScene": "taisu_terrace",
+      "turnInBeats": [
+        {
+          "speakerId": "yun_qingluo",
+          "speakerLabel": "绝境转机 · 太素星盘饮血启封",
+          "mood": "surprised",
+          "hidePortrait": true,
+          "text": "一番九死一生的苦战，你拼着肩头被妖狼利爪撕开一道血口，终于一剑贯喉将星煞妖狼斩于荒坡！就在鲜血顺着衣襟浸透怀中那块残缺古玉的刹那——轰然一声清鸣，万千星辉自你胸口绽放！"
+        },
+        {
+          "speakerId": "yun_qingluo",
+          "speakerLabel": "奇遇开挂 · 第一重觉醒",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "【太素星盘】第一重封印饮血启封！一股温和浩瀚的太古星气涌入你残破的经脉，吐纳吸收灵气的速度瞬间倍增，双眼亦能隐约看穿天地灵机与妖兽破绽！陆寒舟见状脸色剧变，灰溜溜转身遁走。"
+        },
+        {
+          "speakerId": "yun_qingluo",
+          "mood": "surprised",
+          "text": "你强撑伤躯返回太素星台时，一道月白淡紫广袖飘逸的身影已在星台等候。幽微斋圣女云清洛眼角泪痣微动，凝视着你胸口尚未散尽的星芒，轻声惊叹：“千年沉寂的太素星盘竟为你而醒……道友，你绝非池中之物。速去静室稳固星气，冲破炼气中期吧！”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 70,
+        "spiritStones": 60,
+        "itemId": "ningqi_pill",
+        "relationBonus": { "shen_yanqiu": 6, "yun_qingluo": 8, "wen_qingci": 5 },
+        "flag": "q3_done"
+      }
+    },
+    {
+      "index": 3,
+      "act": 2,
+      "actTitle": "第二幕 · 绝境启封，初露锋芒",
+      "title": "星盘初醒：破境炼气中期，脱胎换骨",
+      "cutsceneId": "breakthrough_tribulation",
+      "introScene": "taisu_terrace",
+      "introBeats": [
+        {
+          "speakerId": "yun_qingluo",
+          "mood": "happy",
+          "text": "夜色下的太素星台星河低垂。云清洛亲手拨动青铜星仪，为你引来一缕清澈星辉：“星盘第一重既已启封，你如今打坐吐纳效率已远非昔日伪灵根可比。只是体内暗伤未除，须一步步稳扎稳打，将修为攒满、亲手冲破【炼气中期】。”"
+        },
+        {
+          "speakerId": "su_wanxing",
+          "mood": "happy",
+          "text": "天机器阁巧匠苏晚星提着灵灯一路小跑赶来，靛蓝短襟仙裙轻扬，圆杏眼里闪着好奇的光：“听说荒坡那位杂役师弟唤醒了太素星盘残玉？让我瞧瞧！哇，这星纹契合度竟如此精妙！等你突破炼气中期，一定要来我天机器阁，我替你把那柄锈铁剑重铸淬炼一番！”"
+        },
+        {
+          "speakerId": "yun_qingluo",
+          "mood": "neutral",
+          "text": "云清洛浅笑道：“修仙之道，既需闭关苦修，亦需结交同道。冲破炼气中期后，不妨亲自去各峰走动走动，当面结识几位可托付的知己——切记，每位修士皆有脾气底线，莫要失礼唐突。”"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "潜心破境",
+          "label": "“多谢清洛仙子与苏师姐指点，我这就闭关冲破炼气中期！”",
+          "replyBeats": [
+            {
+              "speakerId": "yun_qingluo",
+              "mood": "happy",
+              "text": "云清洛温润颔首：“星辉正盛，我在此替你护法。”"
+            }
+          ],
+          "relationBonus": 6,
+          "alignmentKey": "righteous"
+        },
+        {
+          "styleTag": "求器强身",
+          "label": "“苏师姐可别忘了约定，等我破境，定提着矿石去天机器阁讨教炼器之道！”",
+          "replyBeats": [
+            {
+              "speakerId": "su_wanxing",
+              "mood": "happy",
+              "text": "苏晚星得意扬眉：“一言为定！只要你带够玄铁灵石，我保准把你的凡品锈剑淬出灵光来！”"
+            }
+          ],
+          "relationBonus": 7,
+          "alignmentKey": "cunning"
+        },
+        {
+          "styleTag": "心向红尘",
+          "label": "“昔日受尽冷眼，唯独今日得二位以礼相待，此恩必当厚报。”",
+          "replyBeats": [
+            {
+              "speakerId": "yun_qingluo",
+              "mood": "shy",
+              "text": "云清洛垂眸轻笑：“你心性坚韧，往后的路还长，不必妄自菲薄。”"
+            }
+          ],
+          "relationBonus": 7,
+          "alignmentKey": "romantic"
+        }
+      ],
+      "objectiveSummary": "积攒修为突破至「炼气中期」，并与任意一位角色当面结缘使好感达到 20",
+      "nextCtaLabel": "打坐破境并结交红颜",
+      "targetScene": "taisu_terrace",
+      "highlightAction": "meditate",
+      "completionRules": {
+        "allOf": [
+          { "type": "minRealmOrStage", "realmIndex": 0, "realmStage": 1 },
+          { "type": "minRelationAny", "value": 20 }
+        ]
+      },
+      "turnInScene": "mirage_market",
+      "turnInBeats": [
+        {
+          "speakerId": "xie_fuguang",
+          "speakerLabel": "破境功成 · 赴云崖夜市",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "星辉贯体，你稳稳迈入【炼气中期】，气海灵力倍增，举手投足终于有了修士风范。听闻山下沧溟蜃楼【云崖夜市】即将开启十年一度的珍宝拍卖会，你御风下山，欲淘换趁手法宝与疗伤奇珍。"
+        },
+        {
+          "speakerId": "xie_fuguang",
+          "mood": "happy",
+          "text": "万灯不夜的长街之上，朱红鎏金华服的蜃楼少主谢扶光执扇缓步而来，凤眸流转间明艳大方：“这位小道友眉间星气隐现，倒不像寻常外门寒修。今夜蜃楼拍卖会压轴之物里，混着几件无人识得的蒙尘古物——不妨随我去珍宝阁瞧瞧？”"
+        },
+        {
+          "speakerId": "qin_shuyu",
+          "mood": "neutral",
+          "text": "一旁黛青绣金披帛、手持团扇的云崖夜市主事秦漱玉含笑补充：“小道友小心些，今夜不止正道豪门到场，沧溟萧沉、乃至幽冥暗阁与万毒幽谷的魔教人物，也都悄悄混进夜市了。”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 60,
+        "spiritStones": 90,
+        "relationBonus": { "yun_qingluo": 5, "su_wanxing": 5, "xie_fuguang": 6 },
+        "flag": "q4_done"
+      }
+    },
+    {
+      "index": 4,
+      "act": 2,
+      "actTitle": "第二幕 · 绝境启封，初露锋芒",
+      "title": "云崖拍卖：慧眼捡漏上古太素宝鼎",
+      "introScene": "mirage_treasure_hall",
+      "introBeats": [
+        {
+          "speakerId": "rong_zhaohua",
+          "mood": "happy",
+          "text": "蜃楼珍宝阁内灯火通明，紫金织锦长裙的首席拍卖官容昭华玉锤轻敲，声震全场：“诸位道友，今夜倒数第二件拍品，乃东荒古墓出土的焦黑残鼎一尊！虽灵纹黯淡，但鼎身重逾千斤，起拍价五十灵石！”"
+        },
+        {
+          "speakerId": "rong_zhaohua",
+          "speakerLabel": "星盘异动 · 识破重宝",
+          "mood": "surprised",
+          "hidePortrait": true,
+          "text": "全场豪门修士嗤之以鼻，唯独你胸口的【太素星盘】骤然发烫——在星盘洞幽之眼下，那尊焦黑废鼎内里竟流转着赤金丹纹，分明是失传千年的地品丹炉【上古太素宝鼎】！"
+        },
+        {
+          "speakerId": "xiao_chen",
+          "mood": "angry",
+          "text": "二楼雅间里，沧溟首徒萧沉却忽然冷笑抬价：“一个太素外门穷小子也敢跟我抢座？这尊破鼎本公子买回去当痰盂，也不留给你！”"
+        },
+        {
+          "speakerId": "chu_hanyi",
+          "mood": "neutral",
+          "text": "昏暗回廊角落，身着深靛暗夜劲装的幽冥暗阁首席杀手楚寒衣冷眸微抬，指尖轻抚银链冷刃，低声自语：“连太素宝鼎都能一眼认出……这小子身上，藏着秘密。”"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "智斗压价",
+          "label": "“萧公子既爱收集废铁，那我便再加一筹，看你肯为一只‘痰盂’出多少灵石！”",
+          "replyBeats": [
+            {
+              "speakerId": "rong_zhaohua",
+              "mood": "happy",
+              "text": "容昭华凤眸含笑，玉锤微扬：“好胆识，拍卖场最喜这般针锋相对的客官！请出价吧！”"
+            }
+          ],
+          "relationBonus": 6,
+          "alignmentKey": "cunning"
+        },
+        {
+          "styleTag": "低调捡漏",
+          "label": "“我只买合眼缘的旧器，无意与人争锋。”",
+          "replyBeats": [
+            {
+              "speakerId": "xie_fuguang",
+              "mood": "happy",
+              "text": "谢扶光轻摇骨扇低笑：“沉得住气，不露声色才好捡大漏。若灵石稍紧，姐姐可以给你记一笔薄利周转。”"
+            }
+          ],
+          "relationBonus": 7,
+          "alignmentKey": "righteous"
+        },
+        {
+          "styleTag": "留意魔踪",
+          "label": "“暗处那位玄衣姑娘杀气未收，待会儿拍完宝鼎，须防出城截杀。”",
+          "replyBeats": [
+            {
+              "speakerId": "chu_hanyi",
+              "mood": "surprised",
+              "text": "楚寒衣冷冽的眼眸闪过一丝极淡的讶异，随即隐入廊柱阴影：“感官倒敏锐。今日未接杀你的单，放心去拍。”"
+            }
+          ],
+          "relationBonus": 6,
+          "alignmentKey": "cunning"
+        }
+      ],
+      "objectiveSummary": "在「云崖夜市 / 蜃楼珍宝阁」购置物资或参与拍卖会，入手【上古太素宝鼎】",
+      "nextCtaLabel": "前往云崖坊市 / 拍卖会夺得上古宝鼎",
+      "targetScene": "mirage_market",
+      "highlightAction": "open_shop",
+      "completionRules": {
+        "allOf": [
+          { "type": "flag", "key": "q3_bought_item" }
+        ]
+      },
+      "turnInScene": "mirage_market",
+      "turnInBeats": [
+        {
+          "speakerId": "xie_fuguang",
+          "speakerLabel": "奇遇开挂 · 上古宝鼎认主",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "拂去炉身百年积灰，【上古太素宝鼎】在星盘共鸣下褪去焦黑，露出紫金星纹！从此你炼丹成丹率与极品丹概率大增，彻底告别昔日青铜残炉屡屡炸炉的窘境！"
+        },
+        {
+          "speakerId": "qu_youtan",
+          "mood": "happy",
+          "text": "刚走出珍宝阁，一道墨紫银蝶短裙的娇俏身影轻飘飘落上青石栏杆，万毒幽谷小妖女曲幽昙晃着双腿笑得又甜又危险：“咯咯，正道小哥哥好眼力呀！不过刚得了好炉子，不来【迷雾竹林】摘几味带毒的奇花试炉吗？绯月圣女慕容姐姐也在林子里等好戏呢！”"
+        },
+        {
+          "speakerId": "jiang_zhiwei",
+          "mood": "worried",
+          "text": "话音未落，姜知微气喘吁吁寻来：“不好了师弟！迷雾竹林深处的百年【九尾赤狐妖】盗走了百草谷培育三年的凝星草种，还和魔教妖女搅在一起了！”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 85,
+        "spiritStones": 110,
+        "itemId": "mirage_jade",
+        "relationBonus": { "xie_fuguang": 7, "rong_zhaohua": 6, "qin_shuyu": 5 },
+        "flag": "q5_done"
+      }
+    },
+    {
+      "index": 5,
+      "act": 2,
+      "actTitle": "第二幕 · 绝境启封，初露锋芒",
+      "title": "迷雾竹林：赤狐妖火与魔教初锋",
+      "introScene": "wild_bamboo_forest",
+      "introBeats": [
+        {
+          "speakerId": "murong_fei",
+          "speakerLabel": "九霄外域 · 迷雾竹林",
+          "mood": "neutral",
+          "hidePortrait": true,
+          "text": "幽深墨竹间毒瘴缭绕。石坛之上，百年【九尾赤狐妖】爪按星髓玉盒，九尾妖火焚林；一旁绯红暗金轻纱的绯月魔宫圣女慕容绯与墨紫裙摆的曲幽昙正饶有兴致地观望，显然打算坐收渔利。"
+        },
+        {
+          "speakerId": "murong_fei",
+          "mood": "happy",
+          "text": "慕容绯魅惑狐狸眼轻挑，指尖绕起一缕赤红魔焰：“哟，这不是云崖夜市里捡漏宝鼎的小道士吗？修为勉强够看，不如替本宫挡住这畜生的妖火，内丹归我，药草归你，如何？”"
+        },
+        {
+          "speakerId": "qu_youtan",
+          "mood": "happy",
+          "text": "曲幽昙捂嘴轻笑：“慕容姐姐真坏，万一这小哥哥被赤狐烧成焦炭，人家还想拿他试新炼的七日醉心散呢！”"
+        },
+        {
+          "speakerId": "jiang_zhiwei",
+          "mood": "angry",
+          "text": "姜知微握紧灵杖护在你身侧：“休想！师弟，赤狐妖火极烈，记得先换上趁手法宝、修习神通再战，我在后方替你疗伤！”"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "正邪并峙",
+          "label": "“凝星草种我必夺回，妖丹我也绝不白让！两位魔教姑娘且看好了！”",
+          "replyBeats": [
+            {
+              "speakerId": "murong_fei",
+              "mood": "surprised",
+              "text": "慕容绯眸光微亮，轻笑一声：“有点骨气，比那些只会喊打喊杀的迂腐正道顺眼多了。行，本宫今日便看看你的斤两！”"
+            }
+          ],
+          "relationBonus": 7,
+          "alignmentKey": "righteous"
+        },
+        {
+          "styleTag": "与魔博弈",
+          "label": "“慕容圣女若愿出手牵制狐火，事成之后我赠你一炉极品丹药。”",
+          "replyBeats": [
+            {
+              "speakerId": "murong_fei",
+              "mood": "happy",
+              "text": "慕容绯红唇微勾：“懂得谈筹码的正道修士可不多见。成交，本宫替你封住林外退路！”"
+            }
+          ],
+          "relationBonus": 8,
+          "alignmentKey": "cunning"
+        },
+        {
+          "styleTag": "护短医女",
+          "label": "“知微退后半步，今日有我在，谁也别想伤你一根汗毛！”",
+          "replyBeats": [
+            {
+              "speakerId": "jiang_zhiwei",
+              "mood": "shy",
+              "text": "姜知微眼眶一暖，重重点头：“嗯！我们一起把赤狐打跑！”"
+            }
+          ],
+          "relationBonus": 9,
+          "alignmentKey": "romantic"
+        }
+      ],
+      "objectiveSummary": "前往「九霄外域 · 迷雾竹林」击败【九尾赤狐妖】夺回凝星草种",
+      "nextCtaLabel": "讨伐【九尾赤狐妖】",
+      "targetScene": "wild_bamboo_forest",
+      "highlightAction": "fight_wild_boss",
+      "targetEncounterId": "bamboo_fox_demon",
+      "completionRules": {
+        "allOf": [
+          { "type": "flag", "key": "subdued_nine_tail_fox" }
+        ]
+      },
+      "turnInScene": "wild_bamboo_forest",
+      "turnInBeats": [
+        {
+          "speakerId": "murong_fei",
+          "speakerLabel": "竹林胜局 · 寒潭秘图",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "一番激斗，九尾赤狐妖败退深山，凝星草种安然回归。你不仅从石坛暗格中寻获半卷标注着【寒潭古修洗髓池】的残图，还令赤狐幼崽对你心生亲近。"
+        },
+        {
+          "speakerId": "murong_fei",
+          "mood": "happy",
+          "text": "慕容绯收起魔焰，目光在你身上停留片刻，意味深长道：“看来你那块太素星盘藏着大造化。奉劝你一句——寒潭秘境已有血煞魔教右护法【姬玄音】带人封山，你若还是区区炼气修为就敢闯进去，连她一招都接不住。先设法突破【筑基期】，再去抢那口洗髓灵池吧！”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 120,
+        "spiritStones": 135,
+        "itemId": "frost_lotus",
+        "relationBonus": { "jiang_zhiwei": 8, "murong_fei": 7, "qu_youtan": 4 },
+        "flag": "q6_done"
+      }
+    },
+    {
+      "index": 6,
+      "act": 3,
+      "actTitle": "第三幕 · 寒潭洗髓，演武夺魁",
+      "title": "寒潭古藏：二十八宿星锁与洗髓改命",
+      "introScene": "wild_cold_abyss",
+      "introBeats": [
+        {
+          "speakerId": "ji_xuanyin",
+          "speakerLabel": "九霄外域 · 寒潭秘境",
+          "mood": "angry",
+          "hidePortrait": true,
+          "text": "冰封深潭雷云低垂，古修洞府的青铜星门半露冰面。门前，玄黑血纹长袍、眉间一点朱砂魔印的血煞魔教右护法姬玄音冷然而立，筑基后期以上的恐怖魔威压得寒潭冰面寸寸龟裂！"
+        },
+        {
+          "speakerId": "ji_xuanyin",
+          "mood": "neutral",
+          "text": "“又一个不知天高地厚的正道小修？”姬玄音凤眸冰冷，看你如同看一粒微尘，“此地【太古洗髓灵池】乃上古大能坐化之地，由【玄冥黑蛟】镇守。修为未入筑基者，踏前一步即死；即便入得筑基，若解不开洞府【二十八宿星锁】，亦休想沾染半滴灵液。”"
+        },
+        {
+          "speakerId": "pei_shuying",
+          "mood": "happy",
+          "text": "玄黑赤红轻甲的女战神裴疏影提着玄铁重剑跃落冰崖，飒爽朗笑：“姬护法好大的威风！秘境机缘有能者居之，谁解得开星锁、斩得了黑蛟，洗髓灵液便归谁！”"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "硬撼威压",
+          "label": "“昔日废脉之耻，今日便借这寒潭洗髓池彻底洗净！”",
+          "replyBeats": [
+            {
+              "speakerId": "ji_xuanyin",
+              "mood": "surprised",
+              "text": "姬玄音冷眸微眯，竟生出一丝兴味：“好重的煞气与执念，倒有几分像我魔教中人。你若真能活过黑蛟雷瀑，本护法便记住你的名字。”"
+            }
+          ],
+          "relationBonus": 6,
+          "alignmentKey": "cunning"
+        },
+        {
+          "styleTag": "并肩破局",
+          "label": "“有疏影师姐压阵，我先推演二十八宿星锁，再联手斩蛟！”",
+          "replyBeats": [
+            {
+              "speakerId": "pei_shuying",
+              "mood": "happy",
+              "text": "裴疏影重剑一顿，震碎脚下玄冰：“痛快！不过切记，黑蛟乃筑基大妖，若境界未至筑基切莫蛮干，先回宗闭关破境再来！”"
+            }
+          ],
+          "relationBonus": 8,
+          "alignmentKey": "righteous"
+        },
+        {
+          "styleTag": "暗探魔心",
+          "label": "“姬护法守在门外迟迟未入，莫非也是被这二十八宿星锁难住了？”",
+          "replyBeats": [
+            {
+              "speakerId": "ji_xuanyin",
+              "mood": "angry",
+              "text": "姬玄音冷哼一声，血煞之气暴涨半寸：“牙尖嘴利。你有本事，便当着本座的面解开它！”"
+            }
+          ],
+          "relationBonus": 5,
+          "alignmentKey": "cunning"
+        }
+      ],
+      "objectiveSummary": "踏入「筑基期」，破解【寒潭二十八宿星锁】并在「寒潭秘境」斩杀【玄冥黑蛟】",
+      "nextCtaLabel": "破星锁、入筑基并斩杀玄冥黑蛟",
+      "targetScene": "wild_cold_abyss",
+      "highlightAction": "fight_wild_boss",
+      "targetEncounterId": "abyss_flood_dragon",
+      "puzzleId": "puzzle_cold_abyss_stars",
+      "completionRules": {
+        "allOf": [
+          { "type": "minRealm", "realmIndex": 1 },
+          { "type": "flag", "key": "puzzle_cold_abyss_stars_solved" },
+          { "type": "flag", "key": "slain_abyss_flood_dragon" }
+        ]
+      },
+      "turnInScene": "wild_cold_abyss",
+      "turnInBeats": [
+        {
+          "speakerId": "pei_shuying",
+          "speakerLabel": "奇遇开挂 · 寒潭洗髓，逆天改命",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "星锁轰然洞开，玄冥黑蛟在筑基剑芒下伏诛！你踏入古修洞府深处的【太古洗髓灵池】，温和磅礴的灵液冲刷四肢百骸——盘踞三年的【经脉暗伤】彻底拔除，原本驳杂不堪的伪灵根蜕变为璀璨的【地灵根】，吐纳速度与攻防底蕴暴涨数倍！"
+        },
+        {
+          "speakerId": "ji_xuanyin",
+          "mood": "surprised",
+          "text": "姬玄音立于冰崖之上，深深看了脱胎换骨的你一眼，竟罕见未曾趁火打劫，只留下一句冷冽低语：“能在筑基初阶便斩杀黑蛟、破开古星锁……你配做本护法的对手。他日血煞宗见。”"
+        },
+        {
+          "speakerId": "pei_shuying",
+          "mood": "worried",
+          "text": "裴疏影收剑拍了拍你肩膀：“好小子，这下彻底翻身了！不过黑蛟临死前散出的玄冥寒毒波及了不少外门同门，快回【百草悬圃】帮南宫丹圣与知微配药解毒，顺便备战即将开启的宗门演武大比！”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 160,
+        "spiritStones": 200,
+        "itemId": "ningxing_dew",
+        "relationBonus": { "pei_shuying": 8, "ji_xuanyin": 6 },
+        "flag": "q7_done"
+      }
+    },
+    {
+      "index": 7,
+      "act": 3,
+      "actTitle": "第三幕 · 寒潭洗髓，演武夺魁",
+      "title": "残方解毒：君臣佐使与拜师传功",
+      "introScene": "herb_garden",
+      "introBeats": [
+        {
+          "speakerId": "nangong_qingtan",
+          "mood": "worried",
+          "text": "百草悬圃内药雾缭绕，数名中了玄冥寒毒的弟子面色青紫。南宫青檀取出半卷泛黄古方，神色凝重：“此毒至阴至寒，寻常丹药压制不住。古方残缺了君臣佐使的最终配伍比例，若配错一味，不仅解不了毒，还会炸炉伤人。”"
+        },
+        {
+          "speakerId": "jiang_zhiwei",
+          "mood": "happy",
+          "text": "姜知微眼睛一亮，拉住你的袖子：“师弟如今已有【上古太素宝鼎】，又洗去了旧伤，快帮师尊一起推算这副【残缺丹方】的寒热配比吧！”"
+        },
+        {
+          "speakerId": "nangong_qingtan",
+          "mood": "neutral",
+          "text": "南宫青檀亦温声许诺：“若能成功破方炼出真解丹，宗门各峰名师皆可任你择一拜入——无论是本座丹道、剑雪峰剑尊、天机阁器道、观星阁星术，亦或江湖隐世奇缘，从此你皆有资格承接师门传功！”"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "精研药理",
+          "label": "“请丹圣放心，弟子这就推演君臣佐使配伍，以宝鼎炼出真解丹！”",
+          "replyBeats": [
+            {
+              "speakerId": "nangong_qingtan",
+              "mood": "happy",
+              "text": "南宫青檀含笑颔首：“静心凝神，以阳克阴而不伤肺腑，方为上策。”"
+            }
+          ],
+          "relationBonus": 7,
+          "alignmentKey": "righteous"
+        },
+        {
+          "styleTag": "志在拜师",
+          "label": "“若解此毒，弟子还想向各峰前辈请教拜师与传功之法！”",
+          "replyBeats": [
+            {
+              "speakerId": "jiang_zhiwei",
+              "mood": "happy",
+              "text": "姜知微小声欢呼：“太好啦！你要是拜入我们百草谷，以后就能天天和我一起炼丹采药啦——当然，你想修剑修器我也支持你！”"
+            }
+          ],
+          "relationBonus": 7,
+          "alignmentKey": "romantic"
+        },
+        {
+          "styleTag": "以毒攻毒",
+          "label": "“万毒幽谷的曲幽昙曾提过几句寒毒偏方，不妨互为印证。”",
+          "replyBeats": [
+            {
+              "speakerId": "nangong_qingtan",
+              "mood": "surprised",
+              "text": "南宫青檀微微颔首：“正邪药理本出同源，懂得兼收并蓄而不迷失本心，实乃大智慧。”"
+            }
+          ],
+          "relationBonus": 6,
+          "alignmentKey": "cunning"
+        }
+      ],
+      "objectiveSummary": "破解【残缺丹方药性配伍】，并在师门面板完成拜师或接受传功",
+      "nextCtaLabel": "破解药性配伍并开启师门传承",
+      "targetScene": "herb_garden",
+      "highlightAction": "refine_pill",
+      "puzzleId": "puzzle_elixir_balance",
+      "completionRules": {
+        "allOf": [
+          { "type": "flag", "key": "puzzle_elixir_balance_solved" }
+        ]
+      },
+      "turnInScene": "battle_arena",
+      "turnInBeats": [
+        {
+          "speakerId": "nangong_qingtan",
+          "speakerLabel": "丹成救众 · 名动宗门",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "随着上古太素宝鼎紫金光华大放，一炉带丹纹的极品驱寒丹应声出炉，众弟子寒毒尽解！昔日无人正眼相看的废脉杂役，一夜之间名震太素各峰！"
+        },
+        {
+          "speakerId": "lu_hanzhou",
+          "mood": "angry",
+          "text": "演武场外，陆寒舟与前来观礼的沧溟首徒萧沉却阴沉着脸拦住去路：“哼，不过靠几分歪门丹术与侥幸捡漏博了虚名！三日后便是【宗门演武大比】，有胆就上擂台，真刀真枪见分晓！”"
+        },
+        {
+          "speakerId": "shen_yanqiu",
+          "mood": "happy",
+          "text": "沈砚秋按剑立于演武高台之上，清冷眸中第一次绽放出真切笑意：“昔日雪阶碎碗之辱，如今你已有足够底气亲手讨回。去演武场大比夺魁，让全宗上下看清你的真正实力！”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 180,
+        "spiritStones": 220,
+        "itemId": "sword_rubbing",
+        "relationBonus": { "nangong_qingtan": 8, "jiang_zhiwei": 6, "shen_yanqiu": 6 },
+        "flag": "q8_done"
+      }
+    },
+    {
+      "index": 8,
+      "act": 3,
+      "actTitle": "第三幕 · 寒潭洗髓，演武夺魁",
+      "title": "宗门大比：众目睽睽，一雪前耻",
+      "introScene": "battle_arena",
+      "introBeats": [
+        {
+          "speakerId": "pei_shuying",
+          "speakerLabel": "太素演武场 · 万众瞩目",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "青石演武擂台四周旌旗猎猎，各峰长老与千名弟子齐聚观战。沈砚秋、姜知微、谢扶光、裴疏影、云清洛、苏晚星与温清辞皆在观战席凝神注目。"
+        },
+        {
+          "speakerId": "lu_hanzhou",
+          "mood": "angry",
+          "text": "陆寒舟纵身跃上擂台，长剑遥指于你：“废脉杂役，今日我倒要看看，你凭什么站在这座内门晋升擂台上！”"
+        },
+        {
+          "speakerId": "pei_shuying",
+          "mood": "happy",
+          "text": "裴疏影高声喝彩：“别给那群眼高于顶的家伙留面子！换上你淬炼好的神兵、挂好实战神通、唤出灵宠助战，一路横扫夺魁！”"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "霸气打脸",
+          "label": "“当年你踩碎我的药碗，今日我便当着全宗的面，折断你的傲气！”",
+          "replyBeats": [
+            {
+              "speakerId": "shen_yanqiu",
+              "mood": "happy",
+              "text": "沈砚秋清冷的唇角微微上扬：“剑心通明，气势已胜三分。出手吧！”"
+            }
+          ],
+          "relationBonus": 8,
+          "alignmentKey": "cunning"
+        },
+        {
+          "styleTag": "堂堂正正",
+          "label": "“同门切磋，点到为止。陆师兄，请赐教！”",
+          "replyBeats": [
+            {
+              "speakerId": "wen_qingci",
+              "mood": "happy",
+              "text": "温清辞微笑颔首：“气度雍容，已具内门魁首之风。”"
+            }
+          ],
+          "relationBonus": 7,
+          "alignmentKey": "righteous"
+        },
+        {
+          "styleTag": "红颜助威",
+          "label": "“这一战的魁首彩头，我替台下诸位红颜一并赢回来！”",
+          "replyBeats": [
+            {
+              "speakerId": "xie_fuguang",
+              "mood": "shy",
+              "text": "谢扶光摇扇轻笑：“那姐姐可得把重注全压在你身上了，小道友千万莫让我亏本呀。”"
+            }
+          ],
+          "relationBonus": 8,
+          "alignmentKey": "romantic"
+        }
+      ],
+      "objectiveSummary": "在「演武场」参与【宗门演武大比】或挑战演武强敌赢得胜利",
+      "nextCtaLabel": "登台出战【宗门演武大比】",
+      "targetScene": "battle_arena",
+      "highlightAction": "open_arena",
+      "completionRules": {
+        "allOf": [
+          { "type": "flag", "key": "q9_tournament_won" }
+        ]
+      },
+      "turnInScene": "snow_sword_peak",
+      "turnInBeats": [
+        {
+          "speakerId": "shen_yanqiu",
+          "speakerLabel": "大比夺魁 · 陆寒舟俯首",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "剑鸣裂空，神通纵横！你以无可匹敌之势连克陆寒舟与萧沉，稳稳摘下【宗门演武大比】魁首！陆寒舟持残剑半跪在地，良久苦笑抱拳，心服口服；全宗再无人敢提“废脉杂役”四字！"
+        },
+        {
+          "speakerId": "shen_yanqiu",
+          "mood": "surprised",
+          "text": "大比刚散，剑雪峰深处忽然剑气冲霄！沈砚秋神色微动：“后山封印千年的【上古剑冢】竟与你怀中的太素星盘产生了共鸣！而与此同时，绯月魔宫太上魔尊【商灼华】也派人送来了一封绯金请柬，邀你单刀赴会……”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 220,
+        "spiritStones": 300,
+        "itemId": "snow_tassel",
+        "relationBonus": { "shen_yanqiu": 8, "pei_shuying": 7, "xie_fuguang": 6 },
+        "flag": "q9_done"
+      }
+    },
+    {
+      "index": 9,
+      "act": 4,
+      "actTitle": "第四幕 · 剑冢传功，魔宫风云",
+      "title": "剑冢遗刻与绯月夜谈：正邪抉择",
+      "introScene": "feiyue_main_hall",
+      "introBeats": [
+        {
+          "speakerId": "shang_zhuohua",
+          "speakerLabel": "奇遇开挂 · 剑冢神通 & 绯月大殿",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "你先于剑雪峰剑冢承接了【上古剑尊遗刻】，残缺星盘解封第三重，灵根彻底蜕变为万中无一的【变异星辰灵体】，习得越阶神通并获神兵相助！随后，你艺高人胆大，孤身踏入西北赤渊【绯月魔宫】。"
+        },
+        {
+          "speakerId": "shang_zhuohua",
+          "mood": "happy",
+          "text": "绯月大殿玉座之上，一袭暗红黑金拖尾凰袍的太上魔尊商灼华慵懒支颐，凤眼含威却又雍容邪魅，声音如醇酒勾魂：“好个胆大包天的小家伙。从外门废脉爬到今日金丹威仪，竟敢孤身来见本尊？”"
+        },
+        {
+          "speakerId": "murong_fei",
+          "mood": "shy",
+          "text": "一旁的慕容绯轻哼一声，替你斟了一盏赤月灵酿：“太上长老别吓唬他了，他连姬玄音的威压都没怕过呢。”"
+        },
+        {
+          "speakerId": "shang_zhuohua",
+          "mood": "neutral",
+          "text": "商灼华玉指轻叩扶手，目光灼灼：“百年星渊魔龙即将破封，正道那群老古董各怀鬼胎。本尊惜才——你若愿拜入本尊门下、接受一缕上古魔道灌顶传功，这绯月魔宫与九霄半壁江山，本尊皆可助你执掌；即便你执意守着正道，本尊也愿与你立个盟约，共镇星渊！”"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "亦正亦邪",
+          "label": "“大道无分正魔，只要能护住想护之人，前辈这份盟约我接下了！”",
+          "replyBeats": [
+            {
+              "speakerId": "shang_zhuohua",
+              "mood": "happy",
+              "text": "商灼华掩唇轻笑，眼中满是欣赏：“妙极！不拘泥正邪成见，方能问道长生。这缕太古星魔感悟便赠予你，拿去冲击金丹圆满吧！”"
+            }
+          ],
+          "relationBonus": 10,
+          "alignmentKey": "cunning"
+        },
+        {
+          "styleTag": "魔道拜师",
+          "label": "“魔尊海量，弟子愿拜入绯月门下，领受魔道绝学！”",
+          "replyBeats": [
+            {
+              "speakerId": "shang_zhuohua",
+              "mood": "happy",
+              "text": "商灼华凤眸亮起摄魂流光，欣然颔首：“好徒儿！有本尊护道，往后九霄上下，看谁敢动你分毫！”"
+            }
+          ],
+          "relationBonus": 12,
+          "alignmentKey": "cunning"
+        },
+        {
+          "styleTag": "坚守道心",
+          "label": "“前辈厚爱晚辈心领，但我出身太素，此生只走自己的堂皇剑道！”",
+          "replyBeats": [
+            {
+              "speakerId": "shang_zhuohua",
+              "mood": "neutral",
+              "text": "商灼华微微挑眉，非但不怒反而笑道：“宁折不弯，倒难怪沈砚秋那丫头也会对你动心。既如此，星渊一战，本尊拭目以待。”"
+            }
+          ],
+          "relationBonus": 7,
+          "alignmentKey": "righteous"
+        }
+      ],
+      "objectiveSummary": "踏入「金丹期」，并赴「绯月大殿」完成与魔尊商灼华及慕容绯的当面议事",
+      "nextCtaLabel": "晋升金丹并在绯月大殿论道议事",
+      "targetScene": "feiyue_main_hall",
+      "highlightAction": "date_chat",
+      "completionRules": {
+        "allOf": [
+          { "type": "minRealm", "realmIndex": 2 },
+          { "type": "flag", "key": "q10_feiyue_talked" }
+        ]
+      },
+      "turnInScene": "snow_sword_peak",
+      "turnInBeats": [
+        {
+          "speakerId": "yun_qingluo",
+          "speakerLabel": "风云突变 · 星渊魔念入侵",
+          "mood": "worried",
+          "hidePortrait": true,
+          "text": "刚离魔宫，东荒天际骤然裂开万丈星渊，沉睡万载的【太古星渊苍龙】苏醒于金黑雷海之中！一股无形魔念先一步笼罩剑雪峰，试图以【问心幻境】动摇你的道心！"
+        },
+        {
+          "speakerId": "yun_qingluo",
+          "mood": "worried",
+          "text": "云清洛面色微白，急声提醒：“魔念幻化出真假红颜与假遗诏迷惑心智！快凭你平日与她们当面相处记住的真实细节识破幻象，破阵之后，再与倾心之人许下山海道侣誓约！”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 260,
+        "spiritStones": 350,
+        "itemId": "ningxing_dew",
+        "relationBonus": { "shang_zhuohua": 8, "murong_fei": 8, "chu_hanyi": 5 },
+        "flag": "q10_done"
+      }
+    },
+    {
+      "index": 10,
+      "act": 4,
+      "actTitle": "第四幕 · 剑冢传功，魔宫风云",
+      "title": "问心破幻：山海同契，道侣同心",
+      "cutsceneId": "dao_oath_snow",
+      "introScene": "snow_sword_peak",
+      "introBeats": [
+        {
+          "speakerId": "shen_yanqiu",
+          "speakerLabel": "剑雪峰 · 飞雪问心",
+          "mood": "neutral",
+          "hidePortrait": true,
+          "text": "万仞飞雪之间，星渊魔念交织成迷离幻阵。唯有道心通明、洞悉红颜真情之人，方能一眼识破魔幻破绽；破幻之后，古剑台便会重现清辉，见证山海道侣誓约。"
+        },
+        {
+          "speakerId": "shen_yanqiu",
+          "mood": "shy",
+          "text": "雪影中，倾心之人静静立于古剑台前，眼底映着漫天银河：“从当年雪阶拾碗的落魄外门弟子，走到今日足以力挽九霄狂澜的金丹真君，这一路走来，你从未向命运低过头。破开这道问心幻阵，然后……与我结下山海道侣之契吧。”"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "山海为证",
+          "label": "“山海为证，星轨为媒，此生道途与卿共赴，生死不离！”",
+          "replyBeats": [
+            {
+              "speakerId": "shen_yanqiu",
+              "mood": "shy",
+              "text": "她眼角泛起晶莹星光，轻握住你的手：“好。无论前路是星渊苍龙还是万载长生，我都与你并肩而行。”"
+            }
+          ],
+          "relationBonus": 12,
+          "alignmentKey": "romantic"
+        },
+        {
+          "styleTag": "剑破虚妄",
+          "label": "“魔幻伎俩焉能惑我心神？先破幻境，再与你共赏今夜飞雪！”",
+          "replyBeats": [
+            {
+              "speakerId": "shen_yanqiu",
+              "mood": "happy",
+              "text": "她唇角含笑，霜剑微鸣：“我信你绝不会认错半分。”"
+            }
+          ],
+          "relationBonus": 10,
+          "alignmentKey": "righteous"
+        },
+        {
+          "styleTag": "笑傲红尘",
+          "label": "“昔日众人笑我残根废脉，如今有卿相伴，何惧漫天妖魔！”",
+          "replyBeats": [
+            {
+              "speakerId": "shen_yanqiu",
+              "mood": "happy",
+              "text": "她轻轻靠近半步，语气温柔而笃定：“往后的红尘岁月，再无人能轻视于你。”"
+            }
+          ],
+          "relationBonus": 10,
+          "alignmentKey": "cunning"
+        }
+      ],
+      "objectiveSummary": "破解【魔修问心幻境】，并在「剑雪峰」完成【许下山海道侣誓约】",
+      "nextCtaLabel": "破除问心幻境并缔结山海誓约",
+      "targetScene": "snow_sword_peak",
+      "highlightAction": "banquet_oath",
+      "puzzleId": "puzzle_heart_illusion",
+      "completionRules": {
+        "allOf": [
+          { "type": "flag", "key": "puzzle_heart_illusion_solved" },
+          { "type": "flag", "key": "q11_oath_done" }
+        ]
+      },
+      "turnInScene": "snow_sword_peak",
+      "turnInBeats": [
+        {
+          "speakerId": "shen_yanqiu",
+          "speakerLabel": "幻境碎裂 · 双星同契",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "你一眼看穿魔念伪造的细节破绽，剑光落处幻境轰然崩碎！紧接着双星契纹于剑雪峰绽放，你与挚爱道侣神魂相系，战力再攀巅峰！"
+        },
+        {
+          "speakerId": "shen_yanqiu",
+          "mood": "happy",
+          "text": "东方天际龙吟震世，正邪诸宗皆已集结星渊外围。沈砚秋回眸望你，剑指苍穹：“万事俱备，走吧——去【九霄星渊】，亲手终结这场百年浩劫！”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 300,
+        "spiritStones": 400,
+        "itemId": "ningxing_dew",
+        "relationBonus": {
+          "shen_yanqiu": 10,
+          "jiang_zhiwei": 10,
+          "xie_fuguang": 10,
+          "pei_shuying": 10,
+          "yun_qingluo": 10,
+          "murong_fei": 10,
+          "su_wanxing": 10
+        },
+        "flag": "q11_done"
+      }
+    },
+    {
+      "index": 11,
+      "act": 5,
+      "actTitle": "第五幕 · 逆天改命，镇压星渊",
+      "title": "星渊屠龙：逆天改命，问道长生",
+      "cutsceneId": "star_dragon_awakening",
+      "introScene": "wild_star_abyss",
+      "introBeats": [
+        {
+          "speakerId": "shen_yanqiu",
+          "speakerLabel": "九霄星渊 · 终极决战",
+          "mood": "neutral",
+          "hidePortrait": true,
+          "text": "脚下是悬于星海的太古残碑，头顶是倒卷的漫天星河。千丈长的【太古星渊苍龙】盘旋裂隙中央，龙威浩荡，仿佛天地倾覆。回首来路，你曾是雪阶上被踩碎药碗的废脉杂役；而今星盘全开、神兵在握、灵宠随行、红颜并肩，已然无畏任何强敌！"
+        },
+        {
+          "speakerId": "shang_zhuohua",
+          "mood": "happy",
+          "text": "绯月魔尊商灼华携姬玄音、慕容绯立于星渊左翼，赤红魔焰照亮半边星海：“小家伙，别让本尊失望，把这条守渊老龙打服！”"
+        },
+        {
+          "speakerId": "shen_yanqiu",
+          "mood": "happy",
+          "text": "正道诸峰剑光如林，沈砚秋、姜知微、裴疏影、云清洛、谢扶光、苏晚星齐齐与你并肩踏前。沈砚秋霜剑长鸣：“此战过后，九霄重归清明——出剑！”"
+        }
+      ],
+      "introChoices": [
+        {
+          "styleTag": "逆天改命",
+          "label": "“昔日天道予我残根绝路，今日我便以手中之剑，斩开一条长生大道！”",
+          "replyBeats": [
+            {
+              "speakerId": "shen_yanqiu",
+              "mood": "happy",
+              "text": "万丈星辉随你剑意冲霄，诸位红颜齐声应和，直扑星渊苍龙！"
+            }
+          ],
+          "relationBonus": 10,
+          "alignmentKey": "righteous"
+        },
+        {
+          "styleTag": "笑傲正邪",
+          "label": "“正道魔宫皆为我助阵，太古苍龙，接我星辰一剑！”",
+          "replyBeats": [
+            {
+              "speakerId": "shang_zhuohua",
+              "mood": "happy",
+              "text": "商灼华朗声大笑：“好气魄！今日之后，九霄当尊你为星主！”"
+            }
+          ],
+          "relationBonus": 10,
+          "alignmentKey": "cunning"
+        },
+        {
+          "styleTag": "执手红尘",
+          "label": "“斩尽星煞，此后岁月悠长，我带你们游遍九霄山河！”",
+          "replyBeats": [
+            {
+              "speakerId": "jiang_zhiwei",
+              "mood": "shy",
+              "text": "众红颜含笑颔首，灵光交融，与你共赴终局一战！"
+            }
+          ],
+          "relationBonus": 12,
+          "alignmentKey": "romantic"
+        }
+      ],
+      "objectiveSummary": "前往「九霄外域 · 九霄星渊」击败终极强敌【太古星渊苍龙】",
+      "nextCtaLabel": "终极决战 · 挑战【太古星渊苍龙】",
+      "targetScene": "wild_star_abyss",
+      "highlightAction": "fight_wild_boss",
+      "targetEncounterId": "celestial_star_dragon",
+      "completionRules": {
+        "allOf": [
+          { "type": "flag", "key": "passed_star_dragon_trial" }
+        ]
+      },
+      "turnInScene": "taisu_terrace",
+      "turnInBeats": [
+        {
+          "speakerId": "shen_yanqiu",
+          "speakerLabel": "苍龙伏首 · 九霄长明",
+          "mood": "happy",
+          "hidePortrait": true,
+          "text": "璀璨星河剑虹贯破长空，太古星渊苍龙眉心煞纹应声而碎！狂暴龙息化作漫天金雨反哺九霄灵脉，百年裂隙彻底弥合！"
+        },
+        {
+          "speakerId": "taisu_zhenren",
+          "mood": "happy",
+          "text": "朝阳破云而出，太素真人率正道诸峰拱手相贺，绯月魔宫与沧溟商盟亦遥相致意：“从外门残脉起步，历尽磨难而道心不坠，终镇星渊浩劫——自今日起，你便是名震九霄的【太素星主】！”"
+        },
+        {
+          "speakerId": "shen_yanqiu",
+          "mood": "shy",
+          "text": "晨风拂过沈砚秋含笑的眉眼，她收剑入鞘轻声道：“山河无恙，岁月悠长。主线虽已圆满，但这片九霄红尘永无尽头——你随时可以继续游历各峰、淬炼神兵、结契灵宠、与红颜共修问道。”"
+        }
+      ],
+      "rewards": {
+        "cultivation": 500,
+        "spiritStones": 800,
+        "itemId": "ningxing_dew",
+        "relationBonus": {
+          "shen_yanqiu": 15,
+          "jiang_zhiwei": 15,
+          "xie_fuguang": 15,
+          "pei_shuying": 15,
+          "yun_qingluo": 15,
+          "murong_fei": 15,
+          "su_wanxing": 15
+        },
+        "flag": "main_story_cleared"
+      }
+    }
+  ]
+}

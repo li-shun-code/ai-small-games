@@ -284,7 +284,7 @@ export function CinematicStoryStage({ onOpenRoster, onOpenChat, onOpenStudio }: 
               }}
             >
               <MessageCircle className="h-3.5 w-3.5" />
-              传音赠礼
+              当面论道
             </Button>
             <Button
               size="sm"

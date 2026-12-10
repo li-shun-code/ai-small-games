@@ -1,4 +1,16 @@
+import type { CharacterId } from '../types';
+
 export type PetId = 'pet_fox' | 'pet_dragon' | 'pet_sparrow' | 'pet_toad' | 'pet_star';
+
+export interface PetTamingRequirement {
+  requiredFlag?: string;
+  minRealm?: number;
+  requiredCharId?: CharacterId;
+  requiredRelation?: number;
+  costStones: number;
+  preferredItemId?: string;
+  conditionLabel: string;
+}
 
 export interface PetDef {
   id: PetId;
@@ -7,7 +19,7 @@ export interface PetDef {
   species: string;
   imageUrl: string;
   unlockHint: string;
-  puzzleId: string;
+  taming: PetTamingRequirement;
   passiveDesc: string;
   stageNames: [string, string, string];
   combatBonus: {
@@ -27,49 +39,64 @@ export const PET_DEFS: PetDef[] = [
     title: '青丘九尾灵狐幼崽',
     species: '九尾火狐',
     imageUrl: './assets/games/wendao-hongchen/pet_fox.webp',
-    unlockHint: '在迷雾竹林击败【九尾赤狐妖】并解开四象镜阵后契约收养',
-    puzzleId: 'puzzle_fox_mirror',
+    unlockHint: '在迷雾竹林击败【九尾赤狐妖】后，献上灵石或灵草诚心结契收服',
+    taming: {
+      requiredFlag: 'subdued_nine_tail_fox',
+      costStones: 60,
+      preferredItemId: 'ningxing_tea',
+      conditionLabel: '击败迷雾竹林【九尾赤狐妖】+ 献上 60 灵石（或 1 份灵茶）结契',
+    },
     passiveDesc: '暴击率 +10%，攻击附带【绒绒灼烧】额外星火伤；进化至三阶解锁全队首回合暴击提升',
-    stageNames: ['一尾奶狐', '三尾赤狐', '九尾圣狐'],
-    combatBonus: { atkPct: 8, critPct: 10, hpBonus: 12 },
+    stageNames: ['一尾幼狐', '三尾赤狐', '九尾圣狐'],
+    combatBonus: { atkPct: 8, critPct: 10, hpBonus: 18 },
     travelDiaries: [
-      '绒绒溜去剑雪峰啃了沈砚秋半串糖葫芦，被罚站在雪地里用尾巴给自己取暖。',
-      '绒绒把姜知微晒的凝星草当成猫薄荷滚了一身，现在打喷嚏都在冒绿光。',
-      '绒绒偷偷叼回一枚亮晶晶的废旧灵石，摇着尾巴邀功求顺毛。',
+      '绒绒溜去剑雪峰啃了半串糖葫芦，被沈砚秋罚站在雪地里用蓬松尾巴给自己取暖。',
+      '绒绒把姜知微晒的星露草当软垫打了个滚，浑身沾满清甜草药香。',
+      '绒绒偷偷从林间石缝叼回几块亮晶晶的碎灵石，摇着尾巴向你邀功。',
     ],
   },
   {
     id: 'pet_dragon',
-    name: '充宝',
-    title: '太古雷电迷你黑蛟',
+    name: '玄雷',
+    title: '太古紫电幼蛟',
     species: '雷蛟幼体',
     imageUrl: './assets/games/wendao-hongchen/pet_dragon.webp',
-    unlockHint: '在寒潭秘境斩杀【玄冥黑蛟】并调平寒潭四柱灵压后孵化',
-    puzzleId: 'puzzle_dragon_pillars',
-    passiveDesc: '战斗开局自带 +1 点星火，全队普攻有概率触发【120W快充】额外回火',
-    stageNames: ['充电宝泥鳅', '紫电雷蛟', '九霄星雷龙'],
-    combatBonus: { atkPct: 10, critPct: 5, hpBonus: 20, startFire: 1 },
+    unlockHint: '踏入筑基期并在寒潭秘境斩杀【玄冥黑蛟】后，以灵石温养雷卵孵化',
+    taming: {
+      requiredFlag: 'slain_abyss_flood_dragon',
+      minRealm: 1,
+      costStones: 120,
+      conditionLabel: '踏入筑基期 + 斩杀【玄冥黑蛟】+ 消耗 120 灵石温养雷卵',
+    },
+    passiveDesc: '战斗开局自带 +1 点星火，全队攻伐有概率触发【紫霄引雷】额外回灵',
+    stageNames: ['玄雷幼蛟', '紫电雷蛟', '九霄星雷龙'],
+    combatBonus: { atkPct: 12, critPct: 6, hpBonus: 30, startFire: 1 },
     travelDiaries: [
-      '充宝钻进天机器阁帮苏晚星给折叠玉简无线快充，差点把工坊电表干烧。',
-      '充宝在寒潭边吐出一串小电弧烤熟三条银鱼，自己吃两条还给你留了一条焦的。',
-      '充宝对着裴疏影的玄铁重剑打了个喷嚏，剑身居然亮起炫酷电弧特效。',
+      '玄雷钻进天机器阁帮苏晚星引雷淬火，差点把炉边青铜灯盏劈出焦痕。',
+      '玄雷在寒潭边吐出一串小电弧烤熟三条银鱼，自己吃两条还给你留了一条。',
+      '玄雷对着裴疏影的玄铁重剑打了个喷嚏，剑身顿时泛起凌厉紫电。',
     ],
   },
   {
     id: 'pet_sparrow',
-    name: '小天',
-    title: '天机器阁赛博机关雀',
-    species: '星械灵禽',
+    name: '玄雀',
+    title: '天机器阁星铜灵禽',
+    species: '天机灵禽',
     imageUrl: './assets/games/wendao-hongchen/pet_sparrow.webp',
-    unlockHint: '前往天机器阁完成苏晚星的三重星阵逻辑门校验后激活',
-    puzzleId: 'puzzle_sparrow_logic',
-    passiveDesc: '神识辨妖与秘境搜打撤陷阱免疫率大幅提升，全队攻击 +12%',
-    stageNames: ['木芯小麻雀', '星铜机械雀', '天机玄鸟'],
-    combatBonus: { atkPct: 12, critPct: 6, hpBonus: 10 },
+    unlockHint: '与天机器阁苏晚星好感达到 25 后，献上灵石助其点睛认主',
+    taming: {
+      requiredCharId: 'su_wanxing',
+      requiredRelation: 25,
+      costStones: 90,
+      conditionLabel: '与苏晚星好感 ≥ 25 + 90 灵石点睛认主',
+    },
+    passiveDesc: '神识巡查与秘境探宝避险率大幅提升，全队攻击 +12%',
+    stageNames: ['木芯灵雀', '星铜灵雀', '天机玄鸟'],
+    combatBonus: { atkPct: 12, critPct: 6, hpBonus: 16 },
     travelDiaries: [
-      '小天悬停在太素星台当了半天免费无人机，顺便拍下陆寒舟偷练台词的黑历史。',
-      '小天帮苏晚星自动清理了 327 条垃圾传音简讯，被评为工坊年度优秀员工。',
-      '小天试图用红外星眼扫描九娘的茶杯，反被九娘喂了一颗瓜子。',
+      '玄雀悬停在太素星台檐角巡视半日，顺手叼回一片陆寒舟练剑斩落的玉佩流苏。',
+      '玄雀帮苏晚星叼齐了散落满地的星纹铜钉，换得一小撮赤精砂当零嘴。',
+      '玄雀试图偷窥秦漱玉茶盏里的灵茶，反被她笑吟吟喂了一颗松子。',
     ],
   },
   {
@@ -78,32 +105,44 @@ export const PET_DEFS: PetDef[] = [
     title: '云崖聚宝三足金蟾',
     species: '聚宝瑞兽',
     imageUrl: './assets/games/wendao-hongchen/pet_toad.webp',
-    unlockHint: '在云崖夜市通过掌柜九娘的天平称重智斗考验后获赠',
-    puzzleId: 'puzzle_toad_scale',
+    unlockHint: '在云崖夜市完成采买交易且与谢扶光好感达到 20 后，以灵石引其归心',
+    taming: {
+      requiredFlag: 'q3_bought_item',
+      requiredCharId: 'xie_fuguang',
+      requiredRelation: 20,
+      costStones: 100,
+      conditionLabel: '完成云崖夜市交易 + 与谢扶光好感 ≥ 20 + 100 灵石结契',
+    },
     passiveDesc: '每旬自动吐出额外灵石收益，坊市与秘境战利品灵石加成',
     stageNames: ['铜钱小蟾', '鎏金聚宝蟾', '九霄吞金圣蟾'],
-    combatBonus: { atkPct: 5, critPct: 5, hpBonus: 18, stonesPerCycle: 35 },
+    combatBonus: { atkPct: 6, critPct: 5, hpBonus: 24, stonesPerCycle: 35 },
     travelDiaries: [
-      '招财蹲在蜃楼珍宝阁门口朝过路修士狂吐铜钱虚影，谢扶光连夜给它挂了“吉祥物”牌子。',
-      '招财从云崖荒坡泥缝里刨出 18 块被人遗落的碎灵石，得意地鼓起腮帮子。',
-      '招财试图吞下你的折叠屏玉简，发现太硬硌牙后委屈巴巴吐了出来。',
+      '招财蹲在蜃楼珍宝阁门口朝过路修士吐出漫天金光虚影，谢扶光笑着给它赏了块灵玉。',
+      '招财从云崖荒坡泥缝里刨出十几块被人遗落的碎灵石，得意地鼓起腮帮子。',
+      '招财试图吞下你的青铜小丹炉盖，发现硌牙后委屈地吐了回来。',
     ],
   },
   {
     id: 'pet_star',
     name: '星宝',
-    title: '太古星魂团子',
+    title: '太古星魂灵兽',
     species: '星辰幻灵',
     imageUrl: './assets/games/wendao-hongchen/pet_star.webp',
-    unlockHint: '破解藏经阁千年星辰密匣（四位天干星数）后唤醒',
-    puzzleId: 'puzzle_star_vault',
-    passiveDesc: '全属性大幅提升，战斗开局 +1 星火、生命上限 +35、暴击 +12%',
-    stageNames: ['微光星团子', '银河星灵', '太素星神幼体'],
-    combatBonus: { atkPct: 15, critPct: 12, hpBonus: 35, startFire: 1 },
+    unlockHint: '踏入金丹期并与云清洛好感达到 30 后，在观星台以灵石感召觉醒',
+    taming: {
+      minRealm: 2,
+      requiredCharId: 'yun_qingluo',
+      requiredRelation: 30,
+      costStones: 180,
+      conditionLabel: '踏入金丹期 + 与云清洛好感 ≥ 30 + 180 灵石感召觉醒',
+    },
+    passiveDesc: '全属性大幅提升，战斗开局 +1 星火、气血上限 +45、暴击 +12%',
+    stageNames: ['微光星灵', '银河星灵', '太素星神幼体'],
+    combatBonus: { atkPct: 16, critPct: 12, hpBonus: 45, startFire: 1 },
     travelDiaries: [
-      '星宝昨晚飘在观星秘阁水镜上空发呆，云清洛说它梦里都在帮你数灵脉吉凶。',
-      '星宝悄悄溜进你的纳戒把所有丹药按颜色强迫症摆成了一条银河。',
-      '星宝在太素星台打了个滚，散落的星屑让全宗弟子打坐效率涨了一小截。',
+      '星宝昨晚飘在观星秘阁水镜上空发呆，云清洛说它梦里都在替你推演灵脉吉凶。',
+      '星宝悄悄溜进你的纳戒，把所有瓷瓶丹药按品阶整齐排成了一条璀璨星河。',
+      '星宝在太素星台打了个滚，散落的星屑令附近弟子打坐吐纳顺畅了一小截。',
     ],
   },
 ];
@@ -131,22 +170,22 @@ export interface SecretRealmPuzzleDef {
 export const SECRET_REALM_CHEST_PUZZLES: SecretRealmPuzzleDef[] = [
   {
     id: 'chest_huapi',
-    title: '画皮供词逻辑锁',
-    prompt: '封印石匣刻着三名画皮妖修的供词（已知仅有一人说真话）：甲说“乙在撒谎”；乙说“丙在撒谎”；丙说“甲乙都在撒谎”。究竟谁说了真话？',
+    title: '画皮供词石匣',
+    prompt: '封印石匣刻着三名画皮妖修的供词（仅有一人说真话）：甲说“乙在撒谎”；乙说“丙在撒谎”；丙说“甲乙都在撒谎”。究竟谁说了真话？',
     options: [
       { id: '甲', label: '甲说了真话' },
       { id: '乙', label: '乙说了真话' },
       { id: '丙', label: '丙说了真话' },
     ],
     correctOptionId: '乙',
-    successText: '咔嗒！若乙真则丙假、甲假（丙确实并非全假，自洽），石匣应声弹开！',
-    failText: '石匣阵纹一闪发出闷响——逻辑推理偏差，你只能强行撬开拿走少量碎灵石。',
+    successText: '咔嗒！若乙真则丙假、甲假，逻辑自洽，石匣应声弹开！',
+    failText: '石匣阵纹一闪发出闷响，推演有误，你仅强行取出少量碎灵石。',
     rewardStones: 75,
     rewardScore: 45,
   },
   {
     id: 'chest_alchemy',
-    title: '古代炼丹配比算术',
+    title: '古丹配比石匣',
     prompt: '丹匣铭文：“九纹凝气丹一炉需星露草 3 两配火灵珠 2 枚；今有星露草 12 两、火灵珠 9 枚，至多可成几炉？”',
     options: [
       { id: '3', label: '至多 3 炉' },
@@ -154,25 +193,10 @@ export const SECRET_REALM_CHEST_PUZZLES: SecretRealmPuzzleDef[] = [
       { id: '5', label: '至多 5 炉' },
     ],
     correctOptionId: '4',
-    successText: '正确！12÷3=4 炉，消耗 8 枚火灵珠还余 1 枚，珍稀丹材尽数归你！',
-    failText: '算错炉数导致药气外泄，仅保住半匣灵石。',
+    successText: '精准无误！12 除以 3 得 4 炉，余火灵珠 1 枚，珍稀丹材尽数归你！',
+    failText: '配比算差导致药气外泄，仅保住半匣灵石。',
     rewardStones: 70,
     rewardScore: 40,
-  },
-  {
-    id: 'chest_change',
-    title: '坊市砍价算账锁',
-    prompt: '掌柜玉牌考题：“一瓶凝露原价 120 灵石，凭黑市八折券后再满减 31 灵石，实付多少灵石？”',
-    options: [
-      { id: '65', label: '65 灵石' },
-      { id: '69', label: '69 灵石' },
-      { id: '72', label: '72 灵石' },
-    ],
-    correctOptionId: '65',
-    successText: '120×0.8=96，96-31=65！算账如神，商盟密匣直接吐出厚厚一袋灵石！',
-    failText: '算术失误多付了冤枉钱，密匣只吐出安慰奖。',
-    rewardStones: 65,
-    rewardScore: 38,
   },
   {
     id: 'chest_couplet',
@@ -180,28 +204,13 @@ export const SECRET_REALM_CHEST_PUZZLES: SecretRealmPuzzleDef[] = [
     prompt: '古碑上联刻着：“星台剑冷寒云渡”，请选出意境与平仄最工整的下联开启碑底暗格：',
     options: [
       { id: '问尘心暖映云崖', label: '问尘心暖映云崖' },
-      { id: '火锅真香吃两顿', label: '火锅真香吃两顿' },
-      { id: '灵石很多随便花', label: '灵石很多随便花' },
+      { id: '山野狂风吹破屋', label: '山野狂风吹破屋' },
+      { id: '灵石满仓随便花', label: '灵石满仓随便花' },
     ],
     correctOptionId: '问尘心暖映云崖',
-    successText: '石碑金光大作，“问尘心暖映云崖”融入碑文，暗格珍宝全部现世！',
-    failText: '石碑被你整活的歪诗气得合拢了一半，勉强捡回些残余灵石。',
+    successText: '石碑金光大作，“问尘心暖映云崖”融入碑文，暗格珍宝尽数现世！',
+    failText: '石碑因诗意不合而缓缓合拢，只勉强取出些许残余灵石。',
     rewardStones: 80,
     rewardScore: 45,
-  },
-  {
-    id: 'chest_sequence',
-    title: '星轨数列机关锁',
-    prompt: '星盘机关刻着一串上古灵气脉冲频率：2, 6, 12, 20, (?) —— 下一格应输入多少？',
-    options: [
-      { id: '30', label: '30（差值+4/+6/+8/+10）' },
-      { id: '32', label: '32（星渊倍增常数）' },
-      { id: '28', label: '28（等差递增）' },
-    ],
-    correctOptionId: '32',
-    successText: '你顺手按太素星渊古律输入 32，机关竟然意外共鸣全开，掉出隐藏双倍灵石！',
-    failText: '星环微微卡顿，仅掉落基础探索战利品。',
-    rewardStones: 85,
-    rewardScore: 50,
   },
 ];

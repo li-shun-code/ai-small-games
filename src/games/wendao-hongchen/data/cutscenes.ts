@@ -21,9 +21,9 @@ export interface VideoCutsceneDef {
 export const VIDEO_CUTSCENES: Record<CutsceneId, VideoCutsceneDef> = {
   opening_transmigrate: {
     id: 'opening_transmigrate',
-    title: '太素星台 · 魂穿九霄',
+    title: '太素星台 · 初入仙门',
     subtitle: 'OPENING CINEMATIC',
-    caption: '星河倒悬，玉简微光——凌晨三点的社畜，一睁眼已立于九霄云崖之巅。',
+    caption: '星河倒悬，残玉微鸣——身怀太素星屑的少年踏云登阶，正式入主九霄问道长途。',
     videoUrl: './assets/games/wendao-hongchen/videos/opening_transmigrate.mp4',
     fallbackGradient: 'from-indigo-950 via-slate-950 to-amber-950/60',
   },
@@ -31,7 +31,7 @@ export const VIDEO_CUTSCENES: Record<CutsceneId, VideoCutsceneDef> = {
     id: 'breakthrough_tribulation',
     title: '九霄天劫 · 破境飞跃',
     subtitle: 'TRIBULATION BREAKTHROUGH',
-    caption: '紫雷贯空，星脉重塑！踏破凡尘桎梏，以异界之魂叩问长生大道！',
+    caption: '紫雷贯空，星脉重塑！踏破凡尘桎梏，以赤子道心叩问长生大道！',
     videoUrl: './assets/games/wendao-hongchen/videos/breakthrough_tribulation.mp4',
     fallbackGradient: 'from-sky-950 via-indigo-950 to-slate-950',
   },

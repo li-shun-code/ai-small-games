@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Backpack, BookMarked, Gift, HeartHandshake, Sparkles, Users } from 'lucide-react';
+import { Backpack, BookMarked, Gift, Heart, HeartHandshake, MapPin, Sparkles, Users } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { sfx } from '@/core/sfx';
 import { CHARACTER_DEFS, NPC_IDS, ROMANCE_IDS } from '../data/characters';
 import { ITEM_CATALOG } from '../data/items';
+import { MAP_SCENE_BY_ID } from '../data/mainQuests';
 import { getRelationStageLabel } from '../data/world';
 import { useXiuxianStore } from '../store/useXiuxianStore';
 import type { CharacterId, ItemDef } from '../types';
@@ -25,6 +26,12 @@ const CATEGORY_LABEL: Record<ItemDef['category'], string> = {
   token: '信物',
 };
 
+const FACTION_TAG: Record<string, { label: string; cls: string }> = {
+  orthodox: { label: '正道', cls: 'bg-sky-500/20 text-sky-200' },
+  neutral: { label: '中立', cls: 'bg-amber-500/20 text-amber-200' },
+  demonic: { label: '魔道', cls: 'bg-rose-500/20 text-rose-200' },
+};
+
 export function LeftCharacterPanel({ activeTab, onTabChange, onOpenChat }: Props) {
   const save = useXiuxianStore((s) => s.save);
   const selectedChatChar = useXiuxianStore((s) => s.selectedChatChar);
@@ -32,6 +39,9 @@ export function LeftCharacterPanel({ activeTab, onTabChange, onOpenChat }: Props
   const useInventoryItem = useXiuxianStore((s) => s.useInventoryItem);
   const sendCharacterChat = useXiuxianStore((s) => s.sendCharacterChat);
   const chatLoading = useXiuxianStore((s) => s.chatLoading);
+  const enterScene = useXiuxianStore((s) => s.enterScene);
+  const dualCultivate = useXiuxianStore((s) => s.dualCultivate);
+  const canInteractFaceToFace = useXiuxianStore((s) => s.canInteractFaceToFace);
   const [preferExpr, setPreferExpr] = useState(false);
   const [innerTab, setInnerTab] = useState<'people' | 'bag' | 'facts'>('people');
   const currentTab = activeTab ?? innerTab;
@@ -46,14 +56,18 @@ export function LeftCharacterPanel({ activeTab, onTabChange, onOpenChat }: Props
   const activeDef = CHARACTER_DEFS[selectedChatChar];
   const activeRt = save.characters[selectedChatChar];
   const activeStage = getRelationStageLabel(activeRt.relation, activeDef.isRomance, activeRt.daoCompanion);
+  const activeHome = MAP_SCENE_BY_ID[activeDef.homeScene];
+  const activeFaceToFace = canInteractFaceToFace(selectedChatChar);
 
   const renderCharacterRow = (cid: CharacterId) => {
     const def = CHARACTER_DEFS[cid];
     const rt = save.characters[cid];
+    if (!def || !rt) return null;
     const stage = getRelationStageLabel(rt.relation, def.isRomance, rt.daoCompanion);
     const isSelected = cid === selectedChatChar;
     const isNegative = rt.relation < 0;
     const barWidth = Math.min(100, Math.abs(rt.relation));
+    const fac = FACTION_TAG[def.faction] ?? FACTION_TAG.neutral;
 
     return (
       <button
@@ -67,7 +81,7 @@ export function LeftCharacterPanel({ activeTab, onTabChange, onOpenChat }: Props
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
             <span
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
               style={{ backgroundColor: `${def.themeColor}28`, color: def.themeColor }}
@@ -75,8 +89,13 @@ export function LeftCharacterPanel({ activeTab, onTabChange, onOpenChat }: Props
               {def.name.slice(0, 1)}
             </span>
             <div className="truncate">
-              <p className="truncate text-xs font-semibold text-foreground">{def.name}</p>
-              <p className="truncate text-[10px] text-muted-foreground">{def.title}</p>
+              <div className="flex items-center gap-1">
+                <p className="truncate text-xs font-semibold text-foreground">{def.name}</p>
+                <span className={`rounded px-1 py-0 text-[9px] ${fac.cls}`}>{fac.label}</span>
+              </div>
+              <p className="truncate text-[10px] text-muted-foreground">
+                {def.title} · {MAP_SCENE_BY_ID[def.homeScene]?.name ?? def.sect}
+              </p>
             </div>
           </div>
           <Badge
@@ -115,7 +134,7 @@ export function LeftCharacterPanel({ activeTab, onTabChange, onOpenChat }: Props
           character={activeDef}
           mood={activeRt.mood}
           preferExpression={preferExpr}
-          className="h-56 w-full"
+          className="h-52 w-full"
         />
         {activeDef.exprSheetUrl && (
           <button
@@ -132,20 +151,55 @@ export function LeftCharacterPanel({ activeTab, onTabChange, onOpenChat }: Props
       </div>
 
       <div className="mt-2 rounded-lg border border-border/60 bg-secondary/30 p-2.5 text-xs">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="font-medium text-primary">{activeStage.label}</span>
-          <span className="text-[11px] text-muted-foreground">{activeDef.sect}</span>
+          <span className="text-[11px] text-muted-foreground">
+            {activeDef.sect} · {activeHome?.name ?? '宗门'}
+          </span>
         </div>
         <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
           印象：{activeRt.impressionSummary}
         </p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {!activeFaceToFace && activeHome ? (
+            <Button
+              size="sm"
+              className="h-7 gap-1 bg-amber-400 px-2.5 text-[11px] font-bold text-slate-950 hover:bg-amber-300"
+              onClick={() => enterScene(activeDef.homeScene, selectedChatChar)}
+            >
+              <MapPin className="h-3 w-3" />
+              前往【{activeHome.name}】拜访
+            </Button>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 px-2.5 text-[11px]"
+                onClick={() => onOpenChat?.()}
+              >
+                当面论道
+              </Button>
+              {activeDef.canDualCultivate && (
+                <Button
+                  size="sm"
+                  className="h-7 gap-1 bg-pink-500/25 px-2.5 text-[11px] text-pink-100 border border-pink-400/45 hover:bg-pink-500/35"
+                  onClick={() => dualCultivate(selectedChatChar)}
+                >
+                  <Heart className="h-3 w-3" />
+                  共参双修
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       <Tabs value={currentTab} onValueChange={handleTabChange} className="mt-3 flex min-h-0 flex-1 flex-col">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="people" className="gap-1">
             <Users className="h-3.5 w-3.5" />
-            人物志
+            红颜谱
           </TabsTrigger>
           <TabsTrigger value="bag" className="gap-1">
             <Backpack className="h-3.5 w-3.5" />
@@ -161,7 +215,7 @@ export function LeftCharacterPanel({ activeTab, onTabChange, onOpenChat }: Props
           <div className="space-y-1.5">
             <p className="flex items-center gap-1 text-[11px] font-medium text-rose-300">
               <HeartHandshake className="h-3.5 w-3.5" />
-              红尘红颜（80 好感可结道契）
+              红尘红颜 · 全员可双修（正道 6 · 中立 4 · 魔道 5）
             </p>
             {ROMANCE_IDS.map(renderCharacterRow)}
           </div>
@@ -177,11 +231,11 @@ export function LeftCharacterPanel({ activeTab, onTabChange, onOpenChat }: Props
         <TabsContent value="bag" className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
           <div className="flex items-center justify-between rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
             <span>随身纳戒 · 共 {save.inventory.reduce((sum, i) => sum + i.count, 0)} 件灵物</span>
-            <span className="text-[10px] text-amber-300/80">当前赠礼对象：{activeDef.name}</span>
+            <span className="text-[10px] text-amber-300/80">当面赠礼：{activeDef.name}</span>
           </div>
           {save.inventory.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
-              纳戒空空如也，可去大地图【云游寻奇】、坊市采购或在传音玉简向好友讨要灵物。
+              纳戒空空如也，可去大地图【云游寻奇】、百草悬圃采药或云崖坊市采购。
             </p>
           ) : (
             save.inventory.map((slot) => {
@@ -242,7 +296,7 @@ export function LeftCharacterPanel({ activeTab, onTabChange, onOpenChat }: Props
 
         <TabsContent value="facts" className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
           <p className="text-[11px] text-muted-foreground">
-            硬事实账本（AI 剧情与传音均严格遵循，绝不吃书）：
+            硬事实账本（剧情推演与当面论道严格遵循）：
           </p>
           <ul className="space-y-1.5">
             {save.factLedger.map((fact, idx) => (

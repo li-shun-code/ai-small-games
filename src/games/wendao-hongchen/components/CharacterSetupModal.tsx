@@ -74,13 +74,13 @@ export function CharacterSetupModal() {
 
         <div className="space-y-2 text-center">
           <Badge variant="default" className="px-3.5 py-1">
-            现代社畜魂穿修仙界 · 爆笑轻喜剧影游 RPG
+            纯正古风仙侠 · 奇遇破境影游 RPG
           </Badge>
           <h1 className="font-serif-cn text-4xl font-bold tracking-widest text-amber-200 drop-shadow-[0_4px_20px_rgba(251,191,36,0.4)] sm:text-5xl">
             问道红尘
           </h1>
           <p className="mx-auto max-w-2xl text-sm leading-relaxed text-slate-200/90">
-            昨晚刚熬夜改完 PPT，一睁眼竟魂穿太素观星阁外门菜鸟！五大实景宗门地图、12 步爆笑主线任务强引导、5 位真人动态换装红颜、编队自动/手动阴阳师式斗法——用现代脑洞整顿修仙界，顺便抱得红颜归！
+            身负寒毒暗伤、伪灵根起步的外门弟子，机缘巧合唤醒太素古星盘，踏上逆天改命之道。六大九霄仙域、十五位正邪红颜、功法神通与宝炉炼丹、严格境界压制斗法——从微末崛起，问道红尘！
           </p>
         </div>
 
@@ -90,7 +90,7 @@ export function CharacterSetupModal() {
               <CardTitle className="flex items-center justify-between gap-2 font-serif-cn text-base text-amber-200">
                 <span className="flex items-center gap-2">
                   <FolderOpen className="h-4 w-4" />
-                  继续穿越仙途 · 历史多版本存档（共 {saveSlots.length} 份）
+                  续写红尘仙途 · 历史多版本存档（共 {saveSlots.length} 份）
                 </span>
                 <span className="text-[11px] font-normal text-emerald-300">
                   开新周目会自动保留旧档，不会覆盖丢失
@@ -133,26 +133,26 @@ export function CharacterSetupModal() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 font-serif-cn text-xl text-amber-100">
               <Sparkles className="h-5 w-5 text-amber-300" />
-              填写穿越登记表 · 开启爆笑修仙
+              录名入谱 · 启程问道
             </CardTitle>
             <CardDescription className="text-slate-300/80">
-              穿越前职业决定你的开局外挂与专属嘴炮加成，选完立刻空降太素星台！
+              出身背景与灵根禀赋决定你的修行根基，落笔即入太素观星阁！
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-2">
-              <label className="text-xs font-medium text-amber-200/85">你的穿越道号 / 名字</label>
+              <label className="text-xs font-medium text-amber-200/85">道号 / 姓名</label>
               <Input
                 value={name}
                 maxLength={12}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="输入你的修仙名号"
+                placeholder="输入你的道号或姓名"
                 className="max-w-xs border-amber-400/30 bg-black/50 font-serif-cn text-base text-amber-50"
               />
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-medium text-amber-200/85">穿越前职业（开局外挂）</label>
+              <label className="text-xs font-medium text-amber-200/85">出身背景（初始根基）</label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {(Object.keys(ORIGINS) as OriginId[]).map((key) => {
                   const o = ORIGINS[key];
@@ -262,7 +262,7 @@ export function CharacterSetupModal() {
                 className="gap-2 bg-gradient-to-r from-amber-500 to-amber-300 px-8 font-serif-cn text-base font-bold text-slate-950 shadow-[0_0_25px_rgba(251,191,36,0.35)] hover:from-amber-400 hover:to-amber-200"
               >
                 <Swords className="h-4 w-4" />
-                {starting ? '正在魂穿太素星台...' : '闭眼穿越 · 开启修仙！'}
+                {starting ? '正在步入太素星台...' : '踏剑入道 · 启程问道！'}
               </Button>
             </div>
           </CardContent>

@@ -47,12 +47,13 @@ export function CaveAndArtifactModal({
     teaShop: 0,
   };
   const artifact: NatalArtifactState = save.natalArtifact ?? {
-    name: '灵犀折叠玉简',
+    name: '太素星盘',
     forgeLevel: 1,
     firmwareLevel: 1,
     equippedCores: [],
     unlockedCores: [],
   };
+  const runeLevel = artifact.firmwareLevel ?? artifact.spiritLevel ?? 1;
   const currentRank = save.player.sectRank ?? 0;
   const nextRankDef = SECT_RANKS.find((r) => r.rank === currentRank + 1);
   const daoCompanions = ROMANCE_IDS.filter((id) => save.characters[id]?.daoCompanion);
@@ -78,7 +79,7 @@ export function CaveAndArtifactModal({
           <div className="absolute inset-x-4 bottom-3 flex items-end justify-between">
             <div>
               <h3 className="font-serif-cn text-xl font-bold text-amber-100">
-                🏡 洞府仙居 · 本命玉简 · 宗门阶位
+                🏡 洞府仙居 · 太素星盘 · 宗门阶位
               </h3>
               <p className="text-xs text-slate-300">
                 当前灵石：{save.player.spiritStones} · 声望：{save.player.reputation} · 精力：{save.player.ap}/{save.player.maxAp}
@@ -98,8 +99,8 @@ export function CaveAndArtifactModal({
         <div className="flex flex-wrap gap-1.5 border-b border-white/10 bg-black/30 px-4 py-2.5">
           {[
             { id: 'cave' as const, label: '洞府基建' },
-            { id: 'artifact' as const, label: '灵犀折叠玉简' },
-            { id: 'rank' as const, label: '宗门晋升与词条' },
+            { id: 'artifact' as const, label: '本命太素星盘' },
+            { id: 'rank' as const, label: '宗门晋升与道果' },
             { id: 'dual' as const, label: `道侣双修 (${daoCompanions.length})` },
           ].map((item) => (
             <button
@@ -180,15 +181,15 @@ export function CaveAndArtifactModal({
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1.5 text-sm font-bold text-sky-100">
                       <Wrench className="h-4 w-4 text-sky-300" />
-                      苏晚星固件超频 · Lv.{artifact.firmwareLevel}
+                      苏晚星阵纹刻录 · Lv.{runeLevel}
                     </span>
                     <Button
                       size="sm"
-                      disabled={artifact.firmwareLevel >= 5 || save.player.spiritStones < artifact.firmwareLevel * 90}
+                      disabled={runeLevel >= 5 || save.player.spiritStones < runeLevel * 90}
                       onClick={() => onUpgradeArtifact('firmware')}
                       className="bg-sky-500/80 text-white hover:bg-sky-400"
                     >
-                      {artifact.firmwareLevel >= 5 ? '满阶' : `刷固件 (${artifact.firmwareLevel * 90}灵石)`}
+                      {runeLevel >= 5 ? '满阶' : `刻阵纹 (${runeLevel * 90}灵石)`}
                     </Button>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-300">每级提升全队暴击 +4% 与速度 +4</p>

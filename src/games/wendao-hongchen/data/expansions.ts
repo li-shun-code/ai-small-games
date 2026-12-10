@@ -73,12 +73,12 @@ export const TOURNAMENT_ROUNDS: TournamentRoundDef[] = [
     opponentName: '内门剑修 · 陆寒舟',
     opponentId: 'lu_hanzhou',
     encounterId: 'duel_lu_hanzhou',
-    introText: '陆寒舟横剑登台：“外门蹿升得这么快，今日在九霄天骄榜前，让我称称你的斤两！”',
+    introText: '陆寒舟横剑登台：“外门蹿升得这般快，今日在九霄天骄榜前，便让我称称你的斤两！”',
     trashTalkOptions: [
       {
         id: 'tt_lu_praise',
-        label: '“陆师兄剑气如虹，不过昨晚被沈师姐夸过两句我就更想赢了。”',
-        effectDesc: '陆寒舟心态波动，我方首轮攻击 +12%',
+        label: '“陆师兄剑气如虹，不过昨夜沈师姐指点过我几招，今日正想印证一番。”',
+        effectDesc: '陆寒舟心绪微乱，我方首轮攻击 +12%',
         playerAtkBonusPct: 12,
       },
       {
@@ -95,12 +95,12 @@ export const TOURNAMENT_ROUNDS: TournamentRoundDef[] = [
     opponentName: '烬火少庭主 · 裴烈',
     opponentId: 'pei_lie',
     encounterId: 'duel_pei_lie',
-    introText: '裴烈扛着熔火重锤大步跨上擂台：“听说你最近跟我妹走得很近？先接住大舅哥三锤再说！”',
+    introText: '裴烈扛着熔火重锤大步跨上擂台：“听说你近来与我妹走得颇近？先接住我三锤再说！”',
     trashTalkOptions: [
       {
         id: 'tt_pei_sister',
-        label: '“疏影师姐昨晚说谁打赢了就请谁喝十坛烈酒，大舅哥承让！”',
-        effectDesc: '裴烈护妹心切动作露破绽，我方攻击 +15%',
+        label: '“疏影姑娘昨夜说谁赢了便请谁饮十坛烈酒，裴兄承让了！”',
+        effectDesc: '裴烈护妹心切攻势微露破绽，我方攻击 +15%',
         playerAtkBonusPct: 15,
       },
       {
@@ -117,19 +117,19 @@ export const TOURNAMENT_ROUNDS: TournamentRoundDef[] = [
     opponentName: '蜃楼首徒 · 萧沉',
     opponentId: 'xiao_chen',
     encounterId: 'duel_xiao_chen',
-    introText: '萧沉冷笑登台，袖口隐约泛起一缕幽紫毒芒：“区区太素外门仔，也配跟本少抢天骄魁首与扶光师妹？”',
+    introText: '萧沉冷笑登台，袖口隐约泛起一缕幽紫毒芒：“区区太素外门弟子，也配与本少争天骄魁首与扶光师妹？”',
     trashTalkOptions: [
       {
         id: 'tt_xiao_expose',
-        label: '【当众揭穿暗藏毒针】“萧公子袖里藏着黑市淬毒暗器，大比裁判都看着呢！”',
-        effectDesc: '萧沉被迫交出毒针心态崩盘，敌方血盾等效削减 25%！',
+        label: '【当众揭穿暗藏毒针】“萧公子袖里藏着黑市淬毒暗器，四宗执事皆在台下看着呢！”',
+        effectDesc: '萧沉被迫交出毒针心态失衡，敌方护盾削减 25%！',
         playerAtkBonusPct: 20,
         enemyDefDown: true,
         requiresExpose: true,
       },
       {
         id: 'tt_xiao_clash',
-        label: '“废话少说，今日让你知道什么是天道版本答案！”',
+        label: '“废话少说，今日便让你见识太素星剑的锋芒！”',
         effectDesc: '气势压制，我方攻击 +12%',
         playerAtkBonusPct: 12,
       },
@@ -137,7 +137,7 @@ export const TOURNAMENT_ROUNDS: TournamentRoundDef[] = [
   },
 ];
 
-// ==================== 2. 渡劫仪式 & 15个本命词条 ====================
+// ==================== 2. 渡劫仪式 & 15个本命道果词条 ====================
 export interface DestinyPerkDef {
   id: string;
   name: string;
@@ -148,17 +148,17 @@ export interface DestinyPerkDef {
 
 export const DESTINY_PERKS: DestinyPerkDef[] = [
   {
-    id: 'perk_996_king',
-    name: '996 卷王之魂',
-    tag: '效率爆表',
+    id: 'perk_diligent_dao',
+    name: '道心如磐',
+    tag: '苦修大进',
     desc: '每旬最大精力 AP +1，打坐与练剑修为收益提升 25%',
     rarity: 'SSR',
   },
   {
     id: 'perk_harem_shield',
-    name: '端水大师免死金牌',
-    tag: '修罗克星',
-    desc: '触发多人修罗场事件时免疫掉好感惩罚，且全员额外好感 +3',
+    name: '八面玲珑心',
+    tag: '化解修罗',
+    desc: '触发多人修罗场风波时免疫掉好感惩罚，且在场红颜好感 +3',
     rarity: 'SSR',
   },
   {
@@ -169,87 +169,87 @@ export const DESTINY_PERKS: DestinyPerkDef[] = [
     rarity: 'SSR',
   },
   {
-    id: 'perk_architect',
-    name: '天道架构师权限',
+    id: 'perk_star_eye',
+    name: '星眸破妄',
     tag: '神识破伪',
-    desc: '神识辨妖扫描提示更精准，秘境陷阱伤害减半',
+    desc: '神识辨妖与星阵破译更敏锐，秘境陷阱伤害减半',
     rarity: 'SR',
   },
   {
     id: 'perk_lucky_star',
-    name: '欧皇附体',
-    tag: '盲盒暴富',
-    desc: '云崖赌石与秘境开箱暴击爆率大幅提升，收益 +30%',
+    name: '天眷气运',
+    tag: '奇珍暴涨',
+    desc: '云崖赌石与秘境寻宝收获大幅提升，收益 +30%',
     rarity: 'SSR',
   },
   {
     id: 'perk_lightning_rod',
-    name: '紫霄避雷针',
+    name: '紫霄避雷体',
     tag: '雷劫克星',
-    desc: '后续渡劫心魔考验额外稳定心境，战斗受雷系伤害降低 25%',
+    desc: '渡劫心魔考验额外稳定心境，战斗受雷系伤害降低 25%',
     rarity: 'SR',
   },
   {
-    id: 'perk_pdd_master',
-    name: '拼夕夕砍价王',
-    tag: '省钱神器',
-    desc: '云崖坊市与珍宝阁购物永久享受 7.5 折至尊优惠',
+    id: 'perk_merchant_favor',
+    name: '海市贵客令',
+    tag: '坊市优惠',
+    desc: '云崖坊市与珍宝阁购物永久享受七五折优惠',
     rarity: 'SSR',
   },
   {
-    id: 'perk_coffee_alchemy',
-    name: '科学控火宗师',
+    id: 'perk_pill_master',
+    name: '丹火通玄',
     tag: '丹道满纹',
-    desc: '手冲科学炼丹几乎必出高纹仙丹，成丹产量 +1',
+    desc: '丹炉控火容错大幅提升，极品丹成率提高且成丹产量 +1',
     rarity: 'SR',
   },
   {
-    id: 'perk_party_a',
-    name: '甲方话术大师',
-    tag: '社交天花板',
+    id: 'perk_eloquence',
+    name: '兰心妙辩',
+    tag: '言辞机敏',
     desc: '暗访话术与说服力大幅增强，事件额外获得机变与声望',
     rarity: 'SR',
   },
   {
     id: 'perk_ten_li_sword',
-    name: '十里剑神',
+    name: '十里剑魂',
     tag: '一剑破万法',
     desc: '战斗全体友方攻击力提升 18%，普攻剑气附带额外穿透',
     rarity: 'SSR',
   },
   {
-    id: 'perk_paid_slacker',
-    name: '带薪摸鱼达人',
-    tag: '快乐修仙',
-    desc: '每旬结束自动回复 +10 心境并白嫖 +25 灵石摸鱼津贴',
+    id: 'perk_calm_mind',
+    name: '清心自在诀',
+    tag: '稳心养气',
+    desc: '每旬结束自动回复 +10 心境并获宗门清修补贴 +25 灵石',
     rarity: 'SR',
   },
   {
     id: 'perk_tanghulu',
-    name: '糖葫芦批发商',
-    tag: '送礼神技',
-    desc: '向任意红颜赠送礼物时好感度加成提升 30%',
+    name: '雅礼知音',
+    tag: '赠礼增效',
+    desc: '向任意红颜当面赠礼时好感度加成提升 30%',
     rarity: 'SR',
   },
   {
     id: 'perk_healer_dad',
-    name: '急救奶爸',
+    name: '回春妙手',
     tag: '续航拉满',
     desc: '战斗中所有治疗技能回复量提升 30%',
     rarity: 'SR',
   },
   {
     id: 'perk_fast_charge',
-    name: '快充体质',
-    tag: '无限星火',
+    name: '星脉回流',
+    tag: '星火充沛',
     desc: '战斗中普攻有 60% 概率额外回复 1 点星火',
     rarity: 'SSR',
   },
   {
-    id: 'perk_dragon_hotpot',
-    name: '全蛟火锅美食家',
-    tag: '吃货之力',
-    desc: '服用丹药或灵茶时修为与心境回复效果提升 35%',
+    id: 'perk_elixir_body',
+    name: '百草灵体',
+    tag: '药力倍增',
+    desc: '服用丹药或灵茶时修为与气血回复效果提升 35%',
     rarity: 'SR',
   },
 ];
@@ -273,20 +273,20 @@ export function getTribulationQuestionForRealm(nextRealmIndex: number): Tribulat
   if (nextRealmIndex <= 1) {
     return {
       id: 'trib_zhuji',
-      realmLabel: '筑基天劫 · 心魔幻境',
-      prompt: '劫云压顶，一道心魔幻象忽然化作前世老板的语音连环 Call：“凌晨两点方案改完了吗？立刻上线改第 19 版！”你该如何破此心魔？',
+      realmLabel: '筑基天劫 · 经脉暗伤心魔',
+      prompt: '劫云压顶，心魔幻象化作昔日嘲笑你“残缺伪灵根永无出头之日”的陆寒舟与满堂讥讽目光，你该如何破此心魔？',
       options: [
         {
-          id: 'hangup',
-          label: '“老子已经穿越成仙门天骄了，拉黑挂断！”',
-          outcomeText: '一剑劈碎幻象玉简，道心通透暴涨！',
+          id: 'sword_break',
+          label: '“昔日微末又如何？今日我便以手中剑斩碎所有轻视！”',
+          outcomeText: '剑光劈碎幻象，道心通透暴涨！',
           bonusMindset: 15,
         },
         {
-          id: 'ppt',
-          label: '“已读不回，先用三道紫霄天雷帮他做个 PPT。”',
-          outcomeText: '心魔被你反客为主的气势震碎！',
-          bonusMindset: 12,
+          id: 'calm_heart',
+          label: '“外物讥讽如浮云过眼，我修我道，何须向旁人自证。”',
+          outcomeText: '心境如镜，心魔自行消散！',
+          bonusMindset: 14,
         },
       ],
     };
@@ -294,20 +294,20 @@ export function getTribulationQuestionForRealm(nextRealmIndex: number): Tribulat
   if (nextRealmIndex === 2) {
     return {
       id: 'trib_jindan',
-      realmLabel: '金丹雷劫 · 红尘试炼',
-      prompt: '九重紫雷之中，心魔化作“过年七大姑八大姨催婚局”，七嘴八舌问你：“什么时候结道侣、多少灵石彩礼？”',
+      realmLabel: '金丹雷劫 · 红尘问心劫',
+      prompt: '九重紫雷之中，心魔化作问道古碑，冷声质问：“大道无情，断情绝爱方可直指长生。你身边红颜牵绊甚重，可愿舍情证道？”',
       options: [
         {
-          id: 'show_off',
-          label: '“太素七仙子随便挑一个都比你们催的相亲对象强！”',
+          id: 'keep_love',
+          label: '“若飞升须弃尽所爱之人，那这无情大道不修也罢！”',
           outcomeText: '霸气破阵，红颜护法灵光瞬间与你共鸣！',
-          bonusMindset: 15,
+          bonusMindset: 16,
         },
         {
-          id: 'meditate',
-          label: '“大道在前、佳人在侧，何须旁人指点！”',
+          id: 'both_way',
+          label: '“红尘即道场，佳人与大道我皆以手中剑护之！”',
           outcomeText: '心魔烟消云散，金丹雏形圆润无瑕！',
-          bonusMindset: 14,
+          bonusMindset: 15,
         },
       ],
     };
@@ -315,17 +315,17 @@ export function getTribulationQuestionForRealm(nextRealmIndex: number): Tribulat
   return {
     id: 'trib_yuanying',
     realmLabel: '元婴以上 · 寂灭星台终劫',
-    prompt: '万丈天劫将至，幻象里整个太素星台空无一人，只剩你独自面对浩瀚冰冷的宇宙虚空。你选择如何回应？',
+    prompt: '万丈天劫将至，幻象里整个太素星台空无一人，只剩你独自面对浩瀚冰冷的九霄星海。你选择如何回应？',
     options: [
       {
         id: 'recall',
-        label: '“我有师姐的剑、知微的茶、山海之誓——我从不是一个人。”',
+        label: '“我有师姐的剑、知微的茶、红尘之誓——我从不是独行之人。”',
         outcomeText: '心念所至星海亮起万盏灯火，天劫尽数化为道果！',
         bonusMindset: 20,
       },
       {
         id: 'laugh',
-        label: '“区区寂灭也想吓唬社畜？我连周末加班都挺过来了！”',
+        label: '“纵然星海无垠，我自一剑破空、踏碎寂灭！”',
         outcomeText: '元婴破壳而出，傲立九霄雷海之上！',
         bonusMindset: 18,
       },
@@ -333,7 +333,7 @@ export function getTribulationQuestionForRealm(nextRealmIndex: number): Tribulat
   };
 }
 
-// ==================== 3. 珍宝阁拍卖行 & 截杀黑帆 ====================
+// ==================== 3. 珍宝阁拍卖行 ====================
 export interface AuctionLotDef {
   id: string;
   name: string;
@@ -361,7 +361,7 @@ export const AUCTION_LOTS: AuctionLotDef[] = [
   {
     id: 'lot_star_iron',
     name: '太古星铁矿核',
-    desc: '裴疏影梦寐以求的锻兵神材，可强化本命法宝或赠送裴疏影爆涨好感',
+    desc: '裴疏影梦寐以求的锻兵神材，可强化本命法宝或当面赠予裴疏影大涨好感',
     startPrice: 120,
     xiaoChenMaxBid: 210,
     rewardType: 'core',
@@ -371,7 +371,7 @@ export const AUCTION_LOTS: AuctionLotDef[] = [
   },
   {
     id: 'lot_silk_tanghulu',
-    name: '绯月绝版鎏金星纱 & 糖葫芦锦盒',
+    name: '绯月绝版鎏金星纱锦盒',
     desc: '慕容绯暗中盯上的绝版孤品礼盒，拍下赠她好感直飙！',
     startPrice: 100,
     xiaoChenMaxBid: 180,
@@ -381,7 +381,7 @@ export const AUCTION_LOTS: AuctionLotDef[] = [
   },
   {
     id: 'lot_astrolabe_key',
-    name: '九转凝星花王 / 上古星盘秘钥',
+    name: '九转凝星花王 · 上古星盘秘钥',
     desc: '可根治姜知微寒脉之隐、同时蕴含海量太古星灵气（修为+120）',
     startPrice: 180,
     xiaoChenMaxBid: 280,
@@ -462,31 +462,31 @@ export interface CaveFacilityDef {
 export const CAVE_FACILITIES: CaveFacilityDef[] = [
   {
     key: 'spiritArray',
-    name: '并发聚灵大阵',
+    name: '太素聚灵古阵',
     icon: '⚡',
-    desc: '苏晚星设计的双通道聚灵阵，每旬结束自动为你挂机吸纳灵气。',
+    desc: '苏晚星亲手改良的双脉聚灵阵，每旬静修自动为你吸纳天地灵气。',
     upgradeCosts: [80, 160, 280],
     effectPerLevel: '每级每旬自动增加 +25 修为',
   },
   {
     key: 'herbGreenhouse',
-    name: '自动化智能药圃',
+    name: '恒温星露药圃',
     icon: '🌿',
-    desc: '姜知微照料的恒温药圃，每旬自动产出一份灵草与凝气物资。',
+    desc: '姜知微照料的灵雾药圃，每旬产出珍稀灵草与凝气物资。',
     upgradeCosts: [70, 150, 260],
     effectPerLevel: '每级每旬自动 +18 修为 & +15 灵石（满级额外掉丹药）',
   },
   {
     key: 'teaShop',
-    name: '红颜联名奶茶店',
-    icon: '🧋',
-    desc: '与谢扶光、姜知微合伙经营的仙界奶茶分店，全九霄修士排队抢购。',
+    name: '云崖凝星茶轩',
+    icon: '🍵',
+    desc: '与谢扶光、姜知微合伙经营的云崖灵茶雅轩，四宗修士纷至沓来。',
     upgradeCosts: [90, 170, 300],
     effectPerLevel: '每级每旬分红 +35 灵石 & 全体红颜好感 +1',
   },
 ];
 
-// ==================== 5. 九霄玉简热搜榜 & 跨宗门奇遇 ====================
+// ==================== 5. 九霄风闻录 & 跨宗门奇遇 ====================
 export interface JianghuNewsDef {
   id: string;
   title: string;
@@ -498,58 +498,58 @@ export interface JianghuNewsDef {
 export const JIANGHU_NEWS_POOL: JianghuNewsDef[] = [
   {
     id: 'news_market_sale',
-    title: '【热搜 #1】沧溟海市清仓大促！',
+    title: '【风闻】沧溟海市岁末大集启幕',
     tag: '购物8.5折',
-    summary: '谢扶光宣布海市举办“双十一仙品节”，云崖坊市全场商品限时八五折。',
-    effectText: '本旬在坊市购物额外享受 8.5 折（可与砍价天赋叠加）',
+    summary: '谢扶光宣布海市举办“星海奇珍集”，云崖坊市全场商品限时八五折。',
+    effectText: '本旬在坊市购物额外享受 8.5 折',
   },
   {
     id: 'news_lu_tanghulu',
-    title: '【热搜 #2】惊爆！内门天骄陆寒舟竟是糖葫芦重度爱好者',
-    tag: '送礼翻倍',
-    summary: '不知谁用留影石拍到陆师兄在山门墙角偷偷啃两串山楂糖葫芦。',
-    effectText: '本旬向陆寒舟赠送礼物或互动，好感收益翻倍',
+    title: '【风闻】内门剑修陆寒舟竟偏爱山楂糖葫芦',
+    tag: '赠礼翻倍',
+    summary: '有外门弟子撞见素来冷傲的陆师兄在山门石阶旁独自品尝山楂糖葫芦。',
+    effectText: '本旬向陆寒舟当面赠礼或互动，好感收益翻倍',
   },
   {
     id: 'news_pei_forge_bonus',
-    title: '【热搜 #3】烬火锻庭炉火大旺 · 免费开炉助拳',
+    title: '【风闻】烬火锻庭炉火大旺 · 广邀剑修论剑',
     tag: '练剑+修为',
-    summary: '裴疏影今日心情极佳，在锻魂殿与试剑台练剑、互动收益暴涨。',
+    summary: '裴疏影今日心情极佳，在锻魂殿与试剑台练剑、切磋收益大增。',
     effectText: '本旬练剑额外 +15 修为，裴疏影好感额外 +6',
   },
   {
     id: 'news_realm_double',
-    title: '【热搜 #4】九霄星渊灵气喷发 · 秘境宝藏翻倍',
+    title: '【风闻】九霄星渊灵气喷发 · 秘境宝藏翻倍',
     tag: '掉率UP',
-    summary: '幽微斋观测到星渊裂隙能量异常活跃，秘境搜打撤掉落大幅增加。',
+    summary: '幽微斋观测到星渊裂隙灵气异常活跃，秘境探索掉落大幅增加。',
     effectText: '本旬星渊秘境探索灵石与评分收益 +50%',
   },
   {
     id: 'news_su_overclock',
-    title: '【热搜 #5】天机器阁发布《聚灵阵 V3.0 补丁》',
+    title: '【风闻】天机器阁重修聚灵主阵',
     tag: '打坐+35%',
-    summary: '苏晚星连夜修复了灵气阻塞 Bug，全太素打坐吐纳效率飙升。',
+    summary: '苏晚星连夜疏通了山门聚灵阵滞塞节点，全太素打坐吐纳效率飙升。',
     effectText: '本旬在任意场景打坐修为收益提升 35%',
   },
   {
     id: 'news_murong_candy',
-    title: '【热搜 #6】绯月魔宫收购全九霄山楂果',
+    title: '【风闻】绯月魔宫重金收购云崖蜜渍山楂',
     tag: '魔主开心',
-    summary: '云崖夜市流传绯月少宫主斥重金包圆了整条街的冰糖葫芦。',
+    summary: '云崖夜市流传绯月少宫主斥重金包圆了整条长街的桂花糖葫芦。',
     effectText: '本旬去云崖夜市或绯月大殿互动，慕容绯好感额外 +5',
   },
   {
     id: 'news_herb_bloom',
-    title: '【热搜 #7】百草悬圃千年星露花同时绽放',
+    title: '【风闻】百草悬圃千年星露花同时绽放',
     tag: '采药+炼丹',
-    summary: '姜知微兴奋地表示今天采药与炼丹的药性纯度达到了历史峰值。',
+    summary: '姜知微欣喜发现今日药圃灵草药性纯度达到了十年峰值。',
     effectText: '本旬采摘灵草额外 +20 灵石，炼丹修为额外 +15',
   },
   {
     id: 'news_tournament_hype',
-    title: '【热搜 #8】九霄天骄大比盘口热度登顶！',
-    tag: '大比热潮',
-    summary: '各大宗门都在押注本届黑马弟子，演武场气氛燃到顶点。',
+    title: '【风闻】九霄天骄大比四宗瞩目',
+    tag: '大比盛况',
+    summary: '各大宗门长老云集演武台，年轻天骄摩拳擦掌。',
     effectText: '本旬演武切磋或讨妖胜利声望 +5',
   },
 ];
@@ -576,11 +576,11 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
   {
     id: 'enc_lost_pouch',
     regionHint: 'cangming_market',
-    title: '路遇云海灵舟掉包',
-    desc: '御剑飞掠云层时，迎面飘来一只从商盟货船掉落的鼓囊囊储物小袋，里面似乎装着碎灵石与丹药。',
+    title: '云海灵舟失落储物袋',
+    desc: '御剑飞掠云层时，迎面飘来一只从商盟货船掉落的储物小袋，内含碎灵石与丹药。',
     choices: [
       {
-        label: '捡起来顺便帮商盟拾金不昧（交给谢扶光）',
+        label: '拾金不昧交还商盟（亲呈谢扶光）',
         resultText: '谢扶光对你品性赞不绝口，赏你灵石外还赠了一坛百花醉仙酿！',
         stonesDelta: 35,
         charId: 'xie_fuguang',
@@ -589,8 +589,8 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
         itemCount: 1,
       },
       {
-        label: '这叫天降横财，低调揣进自己纳戒',
-        resultText: '白捡一袋无主灵石和两颗凝气丹，已收入纳戒！',
+        label: '无主之物便自行收下',
+        resultText: '收获一袋无主灵石和两颗凝气丹，已收入纳戒！',
         stonesDelta: 55,
         itemId: 'ningqi_pill',
         itemCount: 2,
@@ -601,10 +601,10 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
     id: 'enc_stray_sword',
     regionHint: 'taisu_sect',
     title: '偶遇沈砚秋雪夜御剑巡山',
-    desc: '御剑中途恰好与巡逻归来的沈砚秋并肩而过，她神色微冷却主动放慢了剑速。',
+    desc: '御剑中途恰好与巡山归来的沈砚秋并肩而过，她神色微冷却主动放慢了剑速。',
     choices: [
       {
-        label: '递上一杯刚温好的热灵茶暖身',
+        label: '递上一盏刚温好的热灵茶暖身',
         resultText: '沈砚秋轻啜一口，眉眼柔和许多，顺手递给你一卷古剑意拓片。',
         charId: 'shen_yanqiu',
         relationDelta: 6,
@@ -613,7 +613,7 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
         itemCount: 1,
       },
       {
-        label: '请教两招御剑加速小技巧',
+        label: '请教两招御剑驭风法门',
         resultText: '她顺手点拨了你一套灵力流转法门，修为大进！',
         cultDelta: 35,
         charId: 'shen_yanqiu',
@@ -624,11 +624,11 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
   {
     id: 'enc_street_vendor',
     regionHint: 'cangming_market',
-    title: '神秘游方摊贩兜售“古法盲盒”',
-    desc: '路边一位戴斗笠的游方修士神秘兮兮拿出一个发光玉盒：“小友，30 灵石赌一把上古残卷？”',
+    title: '游方散修兜售古玉暗匣',
+    desc: '路边一位戴斗笠的游方修士神秘拿出一个微光玉盒：“小友，30 灵石赌一把上古残卷？”',
     choices: [
       {
-        label: '花 30 灵石赌一把！',
+        label: '花 30 灵石买下玉盒！',
         resultText: '拆开竟是一卷太古星轨残卷！已稳稳收入纳戒！',
         stonesDelta: -30,
         cultDelta: 30,
@@ -636,8 +636,8 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
         itemCount: 1,
       },
       {
-        label: '谢绝，省下灵石留着逛珍宝阁',
-        resultText: '理智消费，心态平稳，还顺路捡到一包凝星茶。',
+        label: '婉言谢绝，留灵石赴珍宝阁',
+        resultText: '理智克制，心态平稳，顺路采得一包凝星茶。',
         mindsetDelta: 5,
         itemId: 'ningxing_tea',
         itemCount: 1,
@@ -647,12 +647,12 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
   {
     id: 'enc_su_drone',
     regionHint: 'taisu_sect',
-    title: '天机器阁失控机关鹤迎面撞来',
-    desc: '一只写着“Test-04”的机关鹤冒着白烟冲你飞来，后面追着气喘吁吁的苏晚星。',
+    title: '天机器阁失控机关鹤迎面飞来',
+    desc: '一只刻着「甲字肆号」的机关木鹤冒着白烟冲你飞来，后面追着气喘吁吁的苏晚星。',
     choices: [
       {
-        label: '精准掐住机关鹤电源开关（灵石槽）',
-        resultText: '苏晚星松了口气，塞给你灵石和一张她新画的紫霄引雷符！',
+        label: '精准点中机关鹤背部的灵石锁扣',
+        resultText: '苏晚星松了口气，塞给你灵石和一张她新绘的紫霄引雷符！',
         stonesDelta: 40,
         charId: 'su_wanxing',
         relationDelta: 6,
@@ -660,8 +660,8 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
         itemCount: 1,
       },
       {
-        label: '顺便帮她重写了两行阵法逻辑',
-        resultText: '苏晚星两眼放光，拉着你加了好友还送你一颗星露凝气丹！',
+        label: '顺手帮她理顺两处错位阵纹',
+        resultText: '苏晚星两眼放光，拉着你细问阵理并赠你一颗星露凝气丹！',
         cultDelta: 25,
         charId: 'su_wanxing',
         relationDelta: 7,
@@ -677,7 +677,7 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
     desc: '慕容绯百无聊赖地把玩着两枚红玉骰子：“小道士，猜单双？猜中本宫送你份好东西！”',
     choices: [
       {
-        label: '“双数！而且猜中了要你陪我吃糖葫芦！”',
+        label: '“双数！猜中了便陪我同游夜市吃糖葫芦！”',
         resultText: '骰子落地正是双数，慕容绯挑眉一笑，抛给你一枚星髓灵果！',
         charId: 'murong_fei',
         relationDelta: 7,
@@ -686,8 +686,8 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
         itemCount: 1,
       },
       {
-        label: '“不猜，直接送你两串现买的糖葫芦！”',
-        resultText: '慕容绯哼了一声，回赠你一坛绯月秘藏的百花醉仙酿。',
+        label: '“不赌，直接请少宫主尝两串现买的桂花糖葫芦！”',
+        resultText: '慕容绯轻哼一声，回赠你一坛绯月秘藏的百花醉仙酿。',
         stonesDelta: -15,
         charId: 'murong_fei',
         relationDelta: 8,
@@ -700,19 +700,19 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
     id: 'enc_star_meteor',
     regionHint: 'youwei_pavilion',
     title: '九霄流萤星雨奇观',
-    desc: '夜空忽然划过一道璀璨的星辉流星雨，灵气浓得几乎液化。',
+    desc: '夜空忽然划过一道璀璨的星辉流星雨，灵气浓得几乎化露。',
     choices: [
       {
-        label: '原地悬停吸纳星辉吐纳',
-        resultText: '趁着星雨狂吸一波灵气，还凝出一滴九转凝星露收入纳戒！',
+        label: '原地盘坐吸纳星辉吐纳',
+        resultText: '趁着星雨吸纳海量星灵气，还凝出一滴九转凝星露收入纳戒！',
         cultDelta: 38,
         mindsetDelta: 8,
         itemId: 'ningxing_dew',
         itemCount: 1,
       },
       {
-        label: '用折叠屏玉简拍下来群发给红颜们看',
-        resultText: '云清洛秒回点赞，并托灵鹤送来一瓶清台护心丹！',
+        label: '以星盘拓印奇观赠予云清洛共赏',
+        resultText: '云清洛欣然收下星图拓片，回赠你一瓶清台护心丹！',
         charId: 'yun_qingluo',
         relationDelta: 6,
         mindsetDelta: 6,
@@ -803,7 +803,7 @@ export const REGION_RANDOM_ENCOUNTERS: RegionEncounterDef[] = [
     choices: [
       {
         label: '投下 20 灵石买下青灯木匣',
-        resultText: '匣中竟藏着一枚蜃海流光佩，转手或送人都价值连城！',
+        resultText: '匣中竟藏着一枚蜃海流光佩，转手或赠人都价值连城！',
         stonesDelta: -20,
         itemId: 'mirage_jade',
         itemCount: 1,

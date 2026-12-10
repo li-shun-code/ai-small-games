@@ -228,9 +228,16 @@ export function OnmyojiCombatModal() {
             <Swords className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="font-serif-cn text-lg font-bold tracking-wider text-amber-200">
-              {battle.encounter.title}
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-serif-cn text-lg font-bold tracking-wider text-amber-200">
+                {battle.encounter.title}
+              </h2>
+              {battle.realmSuppressionGap > 0 && (
+                <span className="rounded-full border border-rose-400/60 bg-rose-600/30 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">
+                  高阶境界压制 +{battle.realmSuppressionGap} 重
+                </span>
+              )}
+            </div>
             <p className="text-xs text-slate-400">{battle.encounter.subtitle}</p>
           </div>
         </div>
@@ -425,7 +432,9 @@ export function OnmyojiCombatModal() {
                 <p className="text-xs text-slate-300">
                   {battle.status === 'victory'
                     ? `战利品：修为 +${battle.encounter.rewards.cultivation}、灵石 +${battle.encounter.rewards.spiritStones}`
-                    : '不妨吃丹药突破境界、或挑选两位高好感红颜助战后再来挑战！'}
+                    : battle.realmSuppressionGap > 0
+                      ? `境界差距达 ${battle.realmSuppressionGap} 重，遭强敌灵压重创！请先讨伐低阶妖兽积攒经验、强化法器功法、闭关破境后再来挑战。`
+                      : '不妨闭关修炼、强化法器与功法，或邀两位高好感红颜助战后再来挑战！'}
                 </p>
               </div>
             </div>

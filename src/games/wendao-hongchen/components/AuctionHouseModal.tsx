@@ -154,7 +154,7 @@ export function AuctionHouseModal({
                 }}
                 className="w-full justify-start border-sky-400/40 text-sky-100"
               >
-                🎭 顺水推舟嫁祸萧沉（需机变≥20 或甲方话术词条，劫修转头围攻萧沉）
+                🎭 顺水推舟嫁祸萧沉（需机变≥20 或纵横口才词条，劫修转头围攻萧沉）
               </Button>
             </div>
           </div>
