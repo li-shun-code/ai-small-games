@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cloneNormalizedModel, loadCachedGLTF } from '@/core/gltfLoader';
+import { createCyberSkyDome, setupEnvironmentAndBloom, type PostFxRig } from '@/core/postEffects';
 import { RacingAudio } from './audio';
 import {
   buildVehicleMesh,
@@ -145,6 +146,9 @@ export class NeonRacingEngine {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
+  private postFx!: PostFxRig;
+  private speedLinesGroup = new THREE.Group();
+  private speedLineMats: THREE.MeshBasicMaterial[] = [];
   private audio = new RacingAudio();
 
   private vehicleId: VehicleId = 'supercar';
@@ -206,8 +210,19 @@ export class NeonRacingEngine {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
 
+    this.scene.add(this.camera);
+    this.postFx = setupEnvironmentAndBloom(
+      this.renderer,
+      this.scene,
+      this.camera,
+      container.clientWidth,
+      container.clientHeight,
+      { envIntensity: 0.78, bloomStrength: 0.58, bloomRadius: 0.45, bloomThreshold: 0.72 },
+    );
+
     this.setupLighting();
     this.buildWorld();
+    this.buildSpeedLines();
     this.buildRacers();
     this.bindEvents();
 
@@ -235,7 +250,52 @@ export class NeonRacingEngine {
     this.scene.add(cyanLight);
   }
 
+  private buildSpeedLines(): void {
+    const lineGeo = new THREE.BoxGeometry(0.035, 0.035, 2.8);
+    for (let i = 0; i < 28; i++) {
+      const angle = (i / 28) * Math.PI * 2;
+      const radius = 2.6 + (i % 3) * 0.7;
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0x00f0ff : 0xff2a85,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const m = new THREE.Mesh(lineGeo, mat);
+      m.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.65, -4 - (i % 5) * 1.4);
+      this.speedLineMats.push(mat);
+      this.speedLinesGroup.add(m);
+    }
+    this.camera.add(this.speedLinesGroup);
+  }
+
+  private createSkyscraperTexture(): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#090e1d';
+    ctx.fillRect(0, 0, 128, 256);
+    const palette = ['#00f0ff', '#ff2a85', '#fbbf24', '#38bdf8', '#c084fc'];
+    for (let y = 8; y < 248; y += 14) {
+      for (let x = 8; x < 120; x += 14) {
+        if ((x * 7 + y * 13) % 5 !== 0) {
+          ctx.fillStyle = palette[(x + y) % palette.length];
+          ctx.globalAlpha = 0.32 + ((x * y) % 5) * 0.14;
+          ctx.fillRect(x, y, 8, 7);
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   private buildWorld(): void {
+    this.scene.add(createCyberSkyDome('#050816', '#160d33', '#3b0764', 560));
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(1800, 1800),
       new THREE.MeshStandardMaterial({ color: 0x050711, roughness: 0.95, metalness: 0.1 }),
@@ -303,8 +363,8 @@ export class NeonRacingEngine {
       roadGeo,
       new THREE.MeshStandardMaterial({
         map: createAsphaltTexture(),
-        roughness: 0.55,
-        metalness: 0.25,
+        roughness: 0.24,
+        metalness: 0.38,
       }),
     );
     roadMesh.receiveShadow = true;
@@ -353,7 +413,15 @@ export class NeonRacingEngine {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7 });
     const lampMatCyan = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
     const lampMatPink = new THREE.MeshBasicMaterial({ color: 0xff2a85 });
-    const buildingMat = new THREE.MeshStandardMaterial({ color: 0x0b1120, roughness: 0.6, metalness: 0.4 });
+    const bldTex = this.createSkyscraperTexture();
+    const buildingMat = new THREE.MeshStandardMaterial({
+      map: bldTex,
+      emissiveMap: bldTex,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.95,
+      roughness: 0.42,
+      metalness: 0.45,
+    });
 
     for (let s = 40; s < TRACK_LENGTH; s += 55) {
       const f = sampleTrackFrame(s);
@@ -380,6 +448,24 @@ export class NeonRacingEngine {
           this.scene.add(bld);
         }
       }
+    }
+
+    // 赛道霓虹光门拱桥（每 160m 一座，配合 Bloom 极强速度感）
+    for (let s = 160; s < TRACK_LENGTH; s += 160) {
+      const f = sampleTrackFrame(s);
+      const gate = new THREE.Group();
+      const gateColor = (s / 160) % 2 === 0 ? 0x00f0ff : 0xff2a85;
+      const gateMat = new THREE.MeshBasicMaterial({ color: gateColor });
+      const postL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 9.2, 0.45), gateMat);
+      postL.position.set(-ROAD_HALF_WIDTH - 0.8, 4.6, 0);
+      const postR = postL.clone();
+      postR.position.x = ROAD_HALF_WIDTH + 0.8;
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(ROAD_HALF_WIDTH * 2 + 2.1, 0.45, 0.45), gateMat);
+      topBar.position.set(0, 9.2, 0);
+      gate.add(postL, postR, topBar);
+      gate.position.copy(f.pos);
+      gate.lookAt(f.pos.clone().add(f.tangent));
+      this.scene.add(gate);
     }
 
     const padGeo = new THREE.PlaneGeometry(3.4, 7.5);
@@ -546,6 +632,7 @@ export class NeonRacingEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.postFx.resize(w, h);
   };
 
   public setTouchControl(
@@ -683,8 +770,15 @@ export class NeonRacingEngine {
     }
 
     for (const m of this.envMixers) m.update(dt);
+    const speedRatio = this.phase === 'racing' ? THREE.MathUtils.clamp((this.playerSpeed - 55) / 45, 0, 1) : 0;
+    for (let i = 0; i < this.speedLineMats.length; i++) {
+      this.speedLineMats[i].opacity = speedRatio * 0.55;
+      const child = this.speedLinesGroup.children[i];
+      child.position.z += dt * (28 + speedRatio * 45);
+      if (child.position.z > -1.5) child.position.z = -11;
+    }
     this.updateSparks(dt);
-    this.renderer.render(this.scene, this.camera);
+    this.postFx.render();
 
     this.hudThrottle += dt;
     if (this.hudThrottle >= 0.06) {
@@ -930,6 +1024,7 @@ export class NeonRacingEngine {
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('resize', this.handleResize);
     this.audio.dispose();
+    this.postFx.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
       this.container.removeChild(this.renderer.domElement);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cloneNormalizedModel, loadCachedGLTF } from '@/core/gltfLoader';
+import { createCyberSkyDome, setupEnvironmentAndBloom, type PostFxRig } from '@/core/postEffects';
 import { FPSAudio } from './audio';
 import { OPERATOR_BY_ID, type OperatorId } from './operators';
 import { WEAPON_ORDER, WEAPONS, type WeaponId } from './weapons';
@@ -75,8 +76,15 @@ interface EnemyBullet {
 }
 
 interface TracerBeam {
-  line: THREE.Line;
+  line: THREE.Object3D;
   life: number;
+}
+
+interface ShockwaveRing {
+  mesh: THREE.Mesh;
+  life: number;
+  maxLife: number;
+  maxScale: number;
 }
 
 interface SparkParticle {
@@ -131,6 +139,7 @@ export class CyberFPSEngine {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
+  private postFx!: PostFxRig;
   private audio = new FPSAudio();
 
   private obstacles: ObstacleBox[] = [];
@@ -139,8 +148,11 @@ export class CyberFPSEngine {
   private enemyBullets: EnemyBullet[] = [];
   private tracers: TracerBeam[] = [];
   private sparks: SparkParticle[] = [];
+  private shockwaves: ShockwaveRing[] = [];
   private pickups: PickupItem[] = [];
   private showcaseGroup = new THREE.Group();
+  private showcaseHoloRing: THREE.Mesh | null = null;
+  private ambientMotes: THREE.Points | null = null;
   private envMixers: THREE.AnimationMixer[] = [];
   private nextEnemyId = 1;
 
@@ -244,6 +256,15 @@ export class CyberFPSEngine {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
 
+    this.postFx = setupEnvironmentAndBloom(
+      this.renderer,
+      this.scene,
+      this.camera,
+      container.clientWidth,
+      container.clientHeight,
+      { envIntensity: 0.72, bloomStrength: 0.46, bloomRadius: 0.42, bloomThreshold: 0.76 },
+    );
+
     this.setupLighting();
     this.buildArena();
     this.buildReadyShowcase();
@@ -287,9 +308,17 @@ export class CyberFPSEngine {
       new THREE.MeshBasicMaterial({ color: 0xf472b6 }),
     );
     ring.position.y = 0.19;
-    const keyLight = new THREE.PointLight(0xfff1f2, 3.2, 12);
-    keyLight.position.set(1.5, 3.0, 2.5);
-    this.showcaseGroup.add(pedestal, ring, keyLight);
+    const innerHolo = new THREE.Mesh(
+      new THREE.RingGeometry(0.92, 1.18, 6).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
+    );
+    innerHolo.position.y = 0.21;
+    this.showcaseHoloRing = innerHolo;
+    const keyLight = new THREE.PointLight(0xfff1f2, 3.6, 14);
+    keyLight.position.set(1.8, 3.2, 2.6);
+    const rimLight = new THREE.PointLight(0x38bdf8, 3.2, 12);
+    rimLight.position.set(-2.0, 2.4, -2.0);
+    this.showcaseGroup.add(pedestal, ring, innerHolo, keyLight, rimLight);
     this.scene.add(this.showcaseGroup);
 
     loadCachedGLTF('./assets/models/anime_valkyrie.vrm').then((gltf) => {
@@ -304,17 +333,61 @@ export class CyberFPSEngine {
     });
   }
 
+  private createSciFiPanelTexture(baseHex: string, accentHex: string): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(6, 6, 244, 244);
+    ctx.strokeRect(24, 24, 208, 100);
+    ctx.strokeRect(24, 138, 208, 94);
+    ctx.fillStyle = accentHex;
+    ctx.globalAlpha = 0.72;
+    ctx.fillRect(36, 126, 184, 5);
+    ctx.globalAlpha = 1;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   private buildArena(): void {
+    this.scene.add(createCyberSkyDome('#070b1e', '#17153b', '#3b1558', 200));
+
+    // 飘浮二次元星光粒子氛围
+    const motePositions: number[] = [];
+    for (let i = 0; i < 320; i++) {
+      motePositions.push(
+        (Math.random() - 0.5) * 64,
+        1.2 + Math.random() * 14,
+        (Math.random() - 0.5) * 64,
+      );
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.Float32BufferAttribute(motePositions, 3));
+    this.ambientMotes = new THREE.Points(
+      moteGeo,
+      new THREE.PointsMaterial({ color: 0xf9a8d4, size: 0.22, transparent: true, opacity: 0.78 }),
+    );
+    this.scene.add(this.ambientMotes);
+
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(ARENA_HALF * 2, ARENA_HALF * 2),
-      new THREE.MeshToonMaterial({ map: createAnimeFloorTexture() }),
+      new THREE.MeshStandardMaterial({ map: createAnimeFloorTexture(), roughness: 0.35, metalness: 0.32 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.scene.add(floor);
     this.wallMeshes.push(floor);
 
-    const wallMat = new THREE.MeshToonMaterial({ color: 0x1e293b });
+    const wallTex = this.createSciFiPanelTexture('#172236', '#38bdf8');
+    wallTex.repeat.set(8, 2);
+    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.45, metalness: 0.4 });
     const neonCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     const neonPink = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
 
@@ -340,7 +413,8 @@ export class CyberFPSEngine {
       this.scene.add(trim);
     });
 
-    const coverMat = new THREE.MeshToonMaterial({ color: 0x26354d });
+    const coverTex = this.createSciFiPanelTexture('#22324c', '#f472b6');
+    const coverMat = new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.4, metalness: 0.38 });
     const coverSpecs: [number, number, number, number, number, boolean][] = [
       [0, 0, 5.2, 3.6, 5.2, true],
       [-14, -14, 3.2, 6.5, 3.2, false],
@@ -631,6 +705,7 @@ export class CyberFPSEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.postFx.resize(w, h);
   };
 
   public setOperator(id: OperatorId): void {
@@ -986,6 +1061,7 @@ export class CyberFPSEngine {
           // 赤炎榴弹 AOE 爆破
           this.audio.playExplosion();
           this.spawnSparks(hit.point, 0xff2a55, 26);
+          this.spawnShockwave(hit.point, 0xff2a55, 5.5);
           const snapshot = [...this.enemies];
           for (const e of snapshot) {
             const dist = e.root.position.clone().setY(1.1).distanceTo(hit.point);
@@ -1031,6 +1107,7 @@ export class CyberFPSEngine {
     enemy.hp -= dmg;
     enemy.hitFlashTimer = 0.1;
     this.spawnSparks(hitPoint, isHeadshot ? 0xff2a55 : 0x38bdf8, isHeadshot ? 12 : 6);
+    if (isHeadshot) this.spawnShockwave(hitPoint, 0xff2a55, 2.2);
     enemy.hpBarFill.scale.x = Math.max(0.01, enemy.hp / enemy.maxHp);
     if (enemy.hp <= 0) this.killEnemy(enemy, isHeadshot);
   }
@@ -1095,11 +1172,26 @@ export class CyberFPSEngine {
   }
 
   private spawnTracer(start: THREE.Vector3, end: THREE.Vector3, colorHex: number): void {
-    const geo = new THREE.BufferGeometry().setFromPoints([start, end]);
-    const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 });
-    const line = new THREE.Line(geo, mat);
-    this.scene.add(line);
-    this.tracers.push({ line, life: 0.065 });
+    const dir = end.clone().sub(start);
+    const dist = Math.max(0.1, dir.length());
+    const geo = new THREE.CylinderGeometry(0.022, 0.022, dist, 6);
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 });
+    const beam = new THREE.Mesh(geo, mat);
+    beam.position.copy(start).addScaledVector(dir, 0.5);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    this.scene.add(beam);
+    this.tracers.push({ line: beam, life: 0.075 });
+  }
+
+  private spawnShockwave(origin: THREE.Vector3, colorHex: number, maxScale = 4.2): void {
+    const mesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.72, 24),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+    );
+    mesh.position.copy(origin);
+    mesh.lookAt(this.camera.position);
+    this.scene.add(mesh);
+    this.shockwaves.push({ mesh, life: 0.32, maxLife: 0.32, maxScale });
   }
 
   private spawnSparks(origin: THREE.Vector3, colorHex: number, count: number): void {
@@ -1162,7 +1254,21 @@ export class CyberFPSEngine {
     }
 
     for (const m of this.envMixers) m.update(dt);
-    this.renderer.render(this.scene, this.camera);
+    if (this.showcaseHoloRing) this.showcaseHoloRing.rotation.z += dt * 0.9;
+    if (this.ambientMotes) this.ambientMotes.rotation.y += dt * 0.025;
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.life -= dt;
+      if (sw.life <= 0) {
+        this.scene.remove(sw.mesh);
+        this.shockwaves.splice(i, 1);
+      } else {
+        const t = 1 - sw.life / sw.maxLife;
+        sw.mesh.scale.setScalar(0.4 + t * sw.maxScale);
+        (sw.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.88;
+      }
+    }
+    this.postFx.render();
 
     this.hudThrottle += dt;
     if (this.hudThrottle >= 0.055) {
@@ -1526,6 +1632,7 @@ export class CyberFPSEngine {
       document.exitPointerLock();
     }
     this.audio.dispose();
+    this.postFx.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
       this.container.removeChild(this.renderer.domElement);
