@@ -608,7 +608,7 @@ async function runAsyncTests() {
   }
 
   try {
-    assert.equal(PILL_RECIPES.length, 5, '必须包含 5 卷完整丹方体系');
+    assert.ok(PILL_RECIPES.length >= 6, '必须包含至少 6 卷完整丹方体系');
     for (const r of PILL_RECIPES) {
       assert.ok(ITEM_CATALOG[r.outputItemId], `丹方 ${r.id} 产出的丹药 ${r.outputItemId} 必须存在于物品图鉴`);
       assert.ok(CAULDRON_DEFS[r.requiredCauldron], `丹方 ${r.id} 要求的丹炉 ${r.requiredCauldron} 必须存在`);

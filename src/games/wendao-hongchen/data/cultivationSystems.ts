@@ -131,15 +131,18 @@ export const EQUIPMENT_DEFS: EquipmentDef[] = [
   { id: 'eq_cloud_robe', name: '云纹青衫', slot: 'armor', quality: 'spirit', price: 130, atkBonus: 0, defBonus: 18, hpBonus: 55, mpBonus: 15, spdBonus: 3, critBonus: 0, desc: '内门常服，内绣聚灵护心纹。' },
   { id: 'eq_xuan_armor', name: '玄甲护心衣', slot: 'armor', quality: 'xuan', price: 310, atkBonus: 6, defBonus: 40, hpBonus: 120, mpBonus: 25, spdBonus: 5, critBonus: 2, desc: '烬火锻庭以玄铁丝织就的贴身软甲，御敌极稳。' },
   { id: 'eq_taixu_robe', name: '太虚流霞袍', slot: 'armor', quality: 'earth', price: 650, atkBonus: 12, defBonus: 78, hpBonus: 240, mpBonus: 50, spdBonus: 8, critBonus: 5, desc: '星纱织成的地品仙衣，万法难侵。' },
+  { id: 'eq_jiuxiao_immortal_robe', name: '九霄霓裳仙衣', slot: 'armor', quality: 'heaven', price: 1350, atkBonus: 24, defBonus: 132, hpBonus: 420, mpBonus: 95, spdBonus: 14, critBonus: 8, desc: '织入九霄云霞与天蚕灵丝的天品道袍，万劫雷火难伤分毫。' },
   // 灵佩护符
   { id: 'eq_cracked_jade', name: '碎玉平安扣', slot: 'talisman', quality: 'mortal', price: 0, atkBonus: 0, defBonus: 2, hpBonus: 10, mpBonus: 10, spdBonus: 1, critBonus: 1, desc: '一枚带着裂痕的凡玉，寄托微末心安。' },
   { id: 'eq_spirit_pendant', name: '聚灵玉佩', slot: 'talisman', quality: 'spirit', price: 120, atkBonus: 5, defBonus: 8, hpBonus: 30, mpBonus: 35, spdBonus: 4, critBonus: 4, desc: '温润青玉，可稳固气海灵力回复。' },
   { id: 'eq_lotus_talisman', name: '青莲护神符', slot: 'talisman', quality: 'xuan', price: 290, atkBonus: 14, defBonus: 18, hpBonus: 65, mpBonus: 65, spdBonus: 7, critBonus: 9, desc: '观星秘阁祭炼的护神灵符，大幅增强暴击与神识抗性。' },
   { id: 'eq_star_soul_pendant', name: '太古星魂佩', slot: 'talisman', quality: 'earth', price: 620, atkBonus: 28, defBonus: 32, hpBonus: 120, mpBonus: 110, spdBonus: 10, critBonus: 15, desc: '星辰核心雕琢而成，灵力源源不绝。' },
+  { id: 'eq_hundun_dao_talisman', name: '混沌太初道符', slot: 'talisman', quality: 'heaven', price: 1280, atkBonus: 48, defBonus: 52, hpBonus: 200, mpBonus: 180, spdBonus: 15, critBonus: 22, desc: '上古大能以混沌道纹镌刻的天品护符，神识如海、心魔不侵。' },
   // 随身异宝
   { id: 'eq_star_disk_broken', name: '残缺太素星盘', slot: 'relic', quality: 'mortal', price: 0, atkBonus: 2, defBonus: 2, hpBonus: 10, mpBonus: 10, spdBonus: 1, critBonus: 2, desc: '布满裂纹的神秘古玉盘，似在等待鲜血与机缘启封。' },
   { id: 'eq_star_disk_awake', name: '启封太素星盘', slot: 'relic', quality: 'earth', price: 0, atkBonus: 35, defBonus: 25, hpBonus: 100, mpBonus: 80, spdBonus: 10, critBonus: 12, desc: '饮血启封后的上古异宝，吐纳翻倍、洞悉破绽与秘宝。' },
   { id: 'eq_poison_bead', name: '辟毒灵珠', slot: 'relic', quality: 'xuan', price: 260, atkBonus: 10, defBonus: 22, hpBonus: 90, mpBonus: 40, spdBonus: 4, critBonus: 4, desc: '百毒不侵的碧绿异珠，深林寒潭探索利器。' },
+  { id: 'eq_xinghe_seal', name: '太素星河印', slot: 'relic', quality: 'heaven', price: 1450, atkBonus: 62, defBonus: 45, hpBonus: 180, mpBonus: 140, spdBonus: 16, critBonus: 18, desc: '凝聚九霄星轨本源的天品掌宗大印，举手投足皆带山海灵压。' },
 ];
 
 export const EQUIPMENT_BY_ID: Record<string, EquipmentDef> = EQUIPMENT_DEFS.reduce(
@@ -180,12 +183,15 @@ export const TECHNIQUE_DEFS: TechniqueDef[] = [
   { id: 'tech_xuanming_ice', name: '玄冥寒冰诀', kind: 'main_method', element: 'ice', quality: 'xuan', tier: 'xuan', minRealm: 1, price: 360, costStones: 360, mpCost: 0, powerRatio: 1.0, cultivationBonusPct: 40, cultSpeedMult: 1.4, atkBonus: 24, hpBonus: 110, mpBonus: 60, defBonus: 32, desc: '凝冰护体，攻守兼备，极难被同阶击穿。' },
   { id: 'tech_fentian_sun', name: '焚天炎阳诀', kind: 'main_method', element: 'fire', quality: 'xuan', tier: 'xuan', minRealm: 1, price: 380, costStones: 380, mpCost: 0, powerRatio: 1.0, cultivationBonusPct: 45, cultSpeedMult: 1.45, atkBonus: 36, hpBonus: 90, mpBonus: 65, defBonus: 18, desc: '至阳烈火心法，极大增强杀伐爆发。' },
   { id: 'tech_taisu_star_sutra', name: '太素星衍经', kind: 'main_method', element: 'star', quality: 'earth', tier: 'earth', minRealm: 2, price: 780, costStones: 780, mpCost: 0, powerRatio: 1.0, cultivationBonusPct: 90, cultSpeedMult: 1.9, atkBonus: 65, hpBonus: 220, mpBonus: 140, defBonus: 48, desc: '上古星辰至高心法，吐纳效率成倍飙升，无惧心魔。' },
+  { id: 'tech_feiyue_demon_canon', name: '绯月太古魔典', kind: 'main_method', element: 'fire', quality: 'earth', tier: 'earth', minRealm: 2, price: 820, costStones: 820, mpCost: 0, powerRatio: 1.0, cultivationBonusPct: 95, cultSpeedMult: 1.95, atkBonus: 86, hpBonus: 190, mpBonus: 130, defBonus: 36, desc: '绯月魔宫镇宫绝学，以血月煞火淬炼真元，攻伐杀意冠绝同阶。' },
+  { id: 'tech_jiuxiao_dao_scripture', name: '九霄太初道经', kind: 'main_method', element: 'star', quality: 'heaven', tier: 'heaven', minRealm: 3, price: 1580, costStones: 1580, mpCost: 0, powerRatio: 1.0, cultivationBonusPct: 135, cultSpeedMult: 2.35, atkBonus: 112, hpBonus: 380, mpBonus: 240, defBonus: 84, desc: '太古星盘深处显现的天品大道总纲，周天行气如星海奔涌，元婴大道可期。' },
   // 实战神通
   { id: 'skill_split_stone', name: '裂石斩', kind: 'battle_skill', element: 'metal', quality: 'mortal', tier: 'mortal', minRealm: 0, price: 0, costStones: 0, mpCost: 12, powerRatio: 1.35, atkBonus: 6, defBonus: 0, desc: '朴实无华的凡阶剑招，消耗少量灵力劈开敌防。' },
   { id: 'skill_qingshuang_triple', name: '青霜三叠剑', kind: 'battle_skill', element: 'ice', quality: 'spirit', tier: 'yellow', minRealm: 0, price: 160, costStones: 160, mpCost: 22, powerRatio: 1.85, atkBonus: 16, defBonus: 4, desc: '连出三道寒霜剑气，附带减速与破甲威势。' },
   { id: 'skill_turtle_shield', name: '龟息护体罡', kind: 'battle_skill', element: 'earth', quality: 'spirit', tier: 'yellow', minRealm: 0, price: 150, costStones: 150, mpCost: 18, powerRatio: 1.2, atkBonus: 6, defBonus: 22, desc: '凝厚土灵气成盾并回复气血，稳健苟命必备。' },
   { id: 'skill_purple_thunder', name: '紫霄神雷', kind: 'battle_skill', element: 'thunder', quality: 'xuan', tier: 'xuan', minRealm: 1, price: 360, costStones: 360, mpCost: 35, powerRatio: 2.35, atkBonus: 32, defBonus: 8, desc: '引动九霄紫雷轰击敌阵，无视部分护甲。' },
   { id: 'skill_jiuxiao_sword', name: '九霄御剑诀', kind: 'battle_skill', element: 'metal', quality: 'earth', tier: 'earth', minRealm: 2, price: 640, costStones: 640, mpCost: 45, powerRatio: 2.85, atkBonus: 58, defBonus: 14, desc: '剑冢遗刻真传，万剑归宗一击定鼎。' },
+  { id: 'skill_blood_moon_eclipse', name: '血月蚀天斩', kind: 'battle_skill', element: 'fire', quality: 'earth', tier: 'earth', minRealm: 2, price: 680, costStones: 680, mpCost: 48, powerRatio: 3.05, atkBonus: 68, defBonus: 10, desc: '绯月魔宫秘传绝技，斩落一轮赤红血月，破甲焚脉威力惊人。' },
   { id: 'skill_star_meteor_burn', name: '星陨焚天', kind: 'battle_skill', element: 'star', quality: 'heaven', tier: 'heaven', minRealm: 2, price: 1100, costStones: 1100, mpCost: 58, powerRatio: 3.4, atkBonus: 95, defBonus: 24, desc: '牵引太古星辰陨落焚尽苍穹，越阶灭敌无上杀招。' },
 ];
 
@@ -317,6 +323,21 @@ export const PILL_RECIPES: PillRecipeDef[] = [
     cultivationReward: 80,
     unlockHint: '云崖夜市坊市购入《筑基丹方玉简》，需赤火玄炉及以上方可开炉',
     desc: '冲击大境界破境渡劫之重宝丹方，服之气血灵力暴涨、渡劫成算大增。',
+  },
+  {
+    id: 'recipe_jindan',
+    name: '《金丹凝元丹方》',
+    pillName: '金丹凝元丹',
+    quality: 'earth',
+    requiredCauldron: 'crimson_xuan',
+    herbItemId: 'frost_lotus',
+    herbCost: 1,
+    stoneCost: 70,
+    outputItemId: 'jindan_pill',
+    baseOutputCount: 1,
+    cultivationReward: 110,
+    unlockHint: '珍宝坊购入《金丹凝元丹方》玉简，须赤火玄炉及以上方可凝丹',
+    desc: '以寒潭冰莲为君药的凝丹古方，最宜筑基圆满修士凝聚金丹大道。',
   },
   {
     id: 'recipe_xingyuan',
