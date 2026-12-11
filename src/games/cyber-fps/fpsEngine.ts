@@ -1,16 +1,20 @@
 import * as THREE from 'three';
 import { FPSAudio } from './audio';
+import { OPERATOR_BY_ID, type OperatorId } from './operators';
 import { WEAPON_ORDER, WEAPONS, type WeaponId } from './weapons';
 
 export interface RadarBlip {
-  x: number; // -1 到 1（相对玩家视角右方向）
-  y: number; // -1 到 1（相对玩家视角前方向，向上为负）
+  x: number;
+  y: number;
   kind: 'trooper' | 'rusher' | 'heavy' | 'pickup';
 }
 
 export interface FPSHudState {
   phase: 'ready' | 'playing' | 'paused' | 'victory' | 'gameover';
   pointerLocked: boolean;
+  operatorId: OperatorId;
+  skillCooldown: number;
+  skillActiveTimer: number;
   hp: number;
   maxHp: number;
   shield: number;
@@ -27,7 +31,7 @@ export interface FPSHudState {
   kills: number;
   headshots: number;
   hitmarker: 'none' | 'body' | 'head';
-  damageFlash: number; // 0-1
+  damageFlash: number;
   killFeed: string[];
   waveBanner: string;
   radarBlips: RadarBlip[];
@@ -89,20 +93,20 @@ const PLAYER_EYE_HEIGHT = 1.72;
 const PLAYER_RADIUS = 0.65;
 const TOTAL_WAVES = 5;
 
-function createGridFloorTexture(): THREE.CanvasTexture {
+function createAnimeFloorTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#111827';
+  ctx.fillStyle = '#182238';
   ctx.fillRect(0, 0, 256, 256);
 
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  ctx.lineWidth = 3;
   ctx.strokeRect(2, 2, 252, 252);
 
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(244, 114, 182, 0.16)';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(128, 0);
   ctx.lineTo(128, 256);
@@ -138,15 +142,20 @@ export class CyberFPSEngine {
   // 第一人称武器模型
   private weaponRig = new THREE.Group();
   private weaponBodyGroup = new THREE.Group();
+  private minigunBarrels: THREE.Group | null = null;
   private muzzleLight = new THREE.PointLight(0x38bdf8, 0, 8);
   private muzzleFlashMesh!: THREE.Mesh;
   private recoilOffset = 0;
   private walkBobPhase = 0;
   private muzzleFlashTimer = 0;
 
-  // 玩家状态
+  // 玩家与二次元女特工状态
   private phase: FPSHudState['phase'] = 'ready';
   private pointerLocked = false;
+  private operatorId: OperatorId = 'ayane';
+  private skillCooldown = 0;
+  private skillActiveTimer = 0;
+
   private yaw = 0;
   private pitch = 0;
   private playerPos = new THREE.Vector3(0, PLAYER_EYE_HEIGHT, 20);
@@ -155,13 +164,27 @@ export class CyberFPSEngine {
 
   private hp = 100;
   private maxHp = 100;
-  private shield = 50;
-  private maxShield = 50;
+  private shield = 60;
+  private maxShield = 60;
   private shieldRegenDelay = 0;
 
   private weaponId: WeaponId = 'rifle';
-  private magAmmo: Record<WeaponId, number> = { rifle: 30, shotgun: 8, sniper: 6 };
-  private reserveAmmo: Record<WeaponId, number> = { rifle: 180, shotgun: 48, sniper: 30 };
+  private magAmmo: Record<WeaponId, number> = {
+    rifle: 32,
+    smg: 42,
+    shotgun: 8,
+    sniper: 6,
+    minigun: 80,
+    launcher: 4,
+  };
+  private reserveAmmo: Record<WeaponId, number> = {
+    rifle: 192,
+    smg: 252,
+    shotgun: 56,
+    sniper: 36,
+    minigun: 320,
+    launcher: 20,
+  };
   private fireCooldown = 0;
   private reloadTimer = 0;
   private isFiring = false;
@@ -182,7 +205,7 @@ export class CyberFPSEngine {
 
   private keys = new Set<string>();
   private raycaster = new THREE.Raycaster();
-  private sparkGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+  private sparkGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
 
   private rafId = 0;
   private lastTime = 0;
@@ -193,9 +216,10 @@ export class CyberFPSEngine {
     this.container = container;
     this.onHudUpdate = onHudUpdate;
 
+    // 明亮通透的二次元科幻夜空色调
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x070d19);
-    this.scene.fog = new THREE.FogExp2(0x070d19, 0.016);
+    this.scene.background = new THREE.Color(0x0f172a);
+    this.scene.fog = new THREE.FogExp2(0x131d36, 0.013);
 
     this.camera = new THREE.PerspectiveCamera(
       75,
@@ -210,6 +234,7 @@ export class CyberFPSEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
@@ -225,9 +250,9 @@ export class CyberFPSEngine {
   }
 
   private setupLighting(): void {
-    this.scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.85));
+    this.scene.add(new THREE.HemisphereLight(0xbae6fd, 0x312e81, 1.05));
 
-    const sun = new THREE.DirectionalLight(0xe0f2fe, 1.15);
+    const sun = new THREE.DirectionalLight(0xffffff, 1.25);
     sun.position.set(18, 36, 14);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -237,32 +262,26 @@ export class CyberFPSEngine {
     sun.shadow.camera.bottom = -35;
     this.scene.add(sun);
 
-    const p1 = new THREE.PointLight(0x00f0ff, 2.2, 42);
+    const p1 = new THREE.PointLight(0x38bdf8, 2.5, 45);
     p1.position.set(-16, 8, -16);
-    const p2 = new THREE.PointLight(0xff2a85, 2.2, 42);
+    const p2 = new THREE.PointLight(0xf472b6, 2.5, 45);
     p2.position.set(16, 8, 16);
     this.scene.add(p1, p2);
   }
 
   private buildArena(): void {
-    // 地面
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(ARENA_HALF * 2, ARENA_HALF * 2),
-      new THREE.MeshStandardMaterial({
-        map: createGridFloorTexture(),
-        roughness: 0.65,
-        metalness: 0.3,
-      }),
+      new THREE.MeshToonMaterial({ map: createAnimeFloorTexture() }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.scene.add(floor);
     this.wallMeshes.push(floor);
 
-    // 外围高墙 + 霓虹边条
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.55, metalness: 0.45 });
-    const neonCyan = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
-    const neonPink = new THREE.MeshBasicMaterial({ color: 0xff2a85 });
+    const wallMat = new THREE.MeshToonMaterial({ color: 0x1e293b });
+    const neonCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const neonPink = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
 
     const wallDefs: [number, number, number, number, number][] = [
       [0, -ARENA_HALF, ARENA_HALF * 2, 7.5, 1.2],
@@ -278,7 +297,7 @@ export class CyberFPSEngine {
       this.wallMeshes.push(m);
 
       const trim = new THREE.Mesh(
-        new THREE.BoxGeometry(w > d ? w : 0.25, 0.18, d > w ? d : 0.25),
+        new THREE.BoxGeometry(w > d ? w : 0.25, 0.22, d > w ? d : 0.25),
         idx % 2 === 0 ? neonCyan : neonPink,
       );
       trim.position.set(x, 3.6, z + (z < 0 ? 0.65 : z > 0 ? -0.65 : 0));
@@ -286,22 +305,17 @@ export class CyberFPSEngine {
       this.scene.add(trim);
     });
 
-    // 战术掩体与立柱布局（对称竞技场）
-    const coverMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.55 });
+    const coverMat = new THREE.MeshToonMaterial({ color: 0x26354d });
     const coverSpecs: [number, number, number, number, number, boolean][] = [
-      // 中央核心堡垒柱
       [0, 0, 5.2, 3.6, 5.2, true],
-      // 四角立柱
       [-14, -14, 3.2, 6.5, 3.2, false],
       [14, -14, 3.2, 6.5, 3.2, false],
       [-14, 14, 3.2, 6.5, 3.2, false],
       [14, 14, 3.2, 6.5, 3.2, false],
-      // 矮掩体（可蹲/绕行交火）
       [-9, 0, 1.8, 1.85, 6.5, true],
       [9, 0, 1.8, 1.85, 6.5, true],
       [0, -11, 7.0, 1.85, 1.8, true],
       [0, 11, 7.0, 1.85, 1.8, true],
-      // 侧翼战术箱
       [-19, 4, 3.4, 2.3, 2.4, false],
       [19, -4, 3.4, 2.3, 2.4, false],
       [-6, -20, 4.2, 2.1, 2.0, true],
@@ -317,10 +331,10 @@ export class CyberFPSEngine {
       this.wallMeshes.push(box);
 
       const cap = new THREE.Mesh(
-        new THREE.BoxGeometry(w + 0.08, 0.1, d + 0.08),
+        new THREE.BoxGeometry(w + 0.08, 0.12, d + 0.08),
         cyanTrim ? neonCyan : neonPink,
       );
-      cap.position.set(cx, h + 0.05, cz);
+      cap.position.set(cx, h + 0.06, cz);
       this.scene.add(cap);
 
       this.obstacles.push({
@@ -340,58 +354,101 @@ export class CyberFPSEngine {
     const flashMat = new THREE.MeshBasicMaterial({
       color: 0xe0f2fe,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.92,
     });
-    this.muzzleFlashMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), flashMat);
-    this.muzzleFlashMesh.position.set(0, 0.03, -0.68);
+    this.muzzleFlashMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), flashMat);
+    this.muzzleFlashMesh.position.set(0, 0.03, -0.72);
     this.muzzleFlashMesh.visible = false;
     this.weaponRig.add(this.muzzleFlashMesh);
 
-    this.muzzleLight.position.set(0, 0.05, -0.75);
+    this.muzzleLight.position.set(0, 0.05, -0.78);
     this.weaponRig.add(this.muzzleLight);
 
     this.camera.add(this.weaponRig);
     this.rebuildWeaponMesh();
   }
 
+  /**
+   * 精细化 6 类二次元科幻枪械第一人称建模
+   */
   private rebuildWeaponMesh(): void {
     while (this.weaponBodyGroup.children.length > 0) {
       this.weaponBodyGroup.remove(this.weaponBodyGroup.children[0]);
     }
+    this.minigunBarrels = null;
+
     const def = WEAPONS[this.weaponId];
-    const gunMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.78, roughness: 0.28 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.4 });
-    const accentMat = new THREE.MeshStandardMaterial({
-      color: def.accentHex,
-      emissive: def.accentHex,
-      emissiveIntensity: 2.2,
-    });
+    const whiteMat = new THREE.MeshToonMaterial({ color: 0xe2e8f0 });
+    const darkMat = new THREE.MeshToonMaterial({ color: 0x1e293b });
+    const accentMat = new THREE.MeshBasicMaterial({ color: def.accentHex });
 
-    const length = this.weaponId === 'sniper' ? 0.92 : this.weaponId === 'shotgun' ? 0.62 : 0.68;
-    const width = this.weaponId === 'shotgun' ? 0.13 : 0.095;
+    if (this.weaponId === 'minigun') {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.36, 12).rotateX(Math.PI / 2), darkMat);
+      body.position.set(0, -0.02, -0.1);
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.14, 12), whiteMat);
+      drum.position.set(-0.08, -0.08, -0.08);
+      this.weaponBodyGroup.add(body, drum);
 
-    const receiver = new THREE.Mesh(new THREE.BoxGeometry(width, 0.12, length * 0.62), gunMat);
-    receiver.position.set(0, 0, -0.1);
-    this.weaponBodyGroup.add(receiver);
+      const barrels = new THREE.Group();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.56, 8).rotateX(Math.PI / 2), whiteMat);
+        b.position.set(Math.cos(a) * 0.048, Math.sin(a) * 0.048, -0.45);
+        barrels.add(b);
+      }
+      const clamp = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.012, 8, 16), accentMat);
+      clamp.position.set(0, 0, -0.62);
+      barrels.add(clamp);
+      this.minigunBarrels = barrels;
+      this.weaponBodyGroup.add(barrels);
+    } else if (this.weaponId === 'launcher') {
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.55, 14).rotateX(Math.PI / 2), whiteMat);
+      tube.position.set(0, 0.03, -0.32);
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.16, 12).rotateX(Math.PI / 2), darkMat);
+      drum.position.set(0, -0.02, -0.1);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.014, 8, 16), accentMat);
+      ring.position.set(0, 0.03, -0.56);
+      this.weaponBodyGroup.add(tube, drum, ring);
+    } else {
+      const length = this.weaponId === 'sniper' ? 0.96 : this.weaponId === 'smg' ? 0.48 : this.weaponId === 'shotgun' ? 0.64 : 0.72;
+      const width = this.weaponId === 'shotgun' ? 0.125 : this.weaponId === 'smg' ? 0.075 : 0.092;
 
-    const barrel = new THREE.Mesh(
-      new THREE.CylinderGeometry(width * 0.25, width * 0.28, length * 0.6, 10).rotateX(Math.PI / 2),
-      darkMat,
-    );
-    barrel.position.set(0, 0.025, -length * 0.45);
-    this.weaponBodyGroup.add(barrel);
-
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(width * 0.35, 0.025, length * 0.55), accentMat);
-    rail.position.set(0, 0.072, -0.18);
-    this.weaponBodyGroup.add(rail);
-
-    if (this.weaponId === 'sniper') {
-      const scope = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.032, 0.032, 0.26, 12).rotateX(Math.PI / 2),
+      const receiver = new THREE.Mesh(new THREE.BoxGeometry(width, 0.115, length * 0.6), whiteMat);
+      receiver.position.set(0, 0, -0.1);
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(width * 0.85, 0.07, length * 0.42), darkMat);
+      lower.position.set(0, -0.06, -0.06);
+      const barrel = new THREE.Mesh(
+        new THREE.CylinderGeometry(width * 0.22, width * 0.25, length * 0.58, 10).rotateX(Math.PI / 2),
         darkMat,
       );
-      scope.position.set(0, 0.115, -0.08);
-      this.weaponBodyGroup.add(scope);
+      barrel.position.set(0, 0.025, -length * 0.45);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(width * 0.34, 0.024, length * 0.54), accentMat);
+      rail.position.set(0, 0.068, -0.18);
+      const mag = new THREE.Mesh(new THREE.BoxGeometry(width * 0.55, 0.16, 0.065), darkMat);
+      mag.position.set(0, -0.13, -0.16);
+      mag.rotation.x = 0.22;
+
+      this.weaponBodyGroup.add(receiver, lower, barrel, rail, mag);
+
+      if (this.weaponId === 'sniper') {
+        const scope = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.032, 0.032, 0.28, 12).rotateX(Math.PI / 2),
+          darkMat,
+        );
+        scope.position.set(0, 0.115, -0.08);
+        const lens = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.008, 8, 16), accentMat);
+        lens.position.set(0, 0.115, -0.22);
+        this.weaponBodyGroup.add(scope, lens);
+      } else if (this.weaponId === 'shotgun') {
+        const pump = new THREE.Mesh(new THREE.BoxGeometry(width * 1.08, 0.065, 0.22), accentMat);
+        pump.position.set(0, -0.025, -0.34);
+        this.weaponBodyGroup.add(pump);
+      } else {
+        // 全息瞄具
+        const holo = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.048, 0.08), darkMat);
+        holo.position.set(0, 0.095, -0.05);
+        this.weaponBodyGroup.add(holo);
+      }
     }
 
     this.muzzleLight.color.setHex(def.accentHex);
@@ -430,12 +487,16 @@ export class CyberFPSEngine {
     if (this.phase !== 'playing') return;
 
     if (e.code === 'Digit1') this.switchWeapon('rifle');
-    else if (e.code === 'Digit2') this.switchWeapon('shotgun');
-    else if (e.code === 'Digit3') this.switchWeapon('sniper');
+    else if (e.code === 'Digit2') this.switchWeapon('smg');
+    else if (e.code === 'Digit3') this.switchWeapon('shotgun');
+    else if (e.code === 'Digit4') this.switchWeapon('sniper');
+    else if (e.code === 'Digit5') this.switchWeapon('minigun');
+    else if (e.code === 'Digit6') this.switchWeapon('launcher');
     else if (e.code === 'KeyR') this.startReload();
+    else if (e.code === 'KeyE') this.triggerOperatorSkill();
     else if (e.code === 'Space' && this.onGround) {
       e.preventDefault();
-      this.verticalVel = 7.4;
+      this.verticalVel = 7.6;
       this.onGround = false;
     }
   };
@@ -486,6 +547,14 @@ export class CyberFPSEngine {
     this.renderer.setSize(w, h);
   };
 
+  public setOperator(id: OperatorId): void {
+    this.operatorId = id;
+    const op = OPERATOR_BY_ID[id];
+    this.weaponId = op.defaultWeapon;
+    this.rebuildWeaponMesh();
+    this.emitHud();
+  }
+
   public requestLock(): void {
     try {
       this.renderer.domElement.requestPointerLock();
@@ -496,17 +565,23 @@ export class CyberFPSEngine {
 
   public startGame(): void {
     this.clearDynamicEntities();
-    this.hp = this.maxHp;
-    this.shield = this.maxShield;
+    const op = OPERATOR_BY_ID[this.operatorId];
+    this.maxHp = op.maxHp;
+    this.hp = op.maxHp;
+    this.maxShield = op.maxShield;
+    this.shield = op.maxShield;
+    this.skillCooldown = 0;
+    this.skillActiveTimer = 0;
+
     this.playerPos.set(0, PLAYER_EYE_HEIGHT, 20);
     this.yaw = 0;
     this.pitch = 0;
     this.verticalVel = 0;
     this.onGround = true;
 
-    this.weaponId = 'rifle';
-    this.magAmmo = { rifle: 30, shotgun: 8, sniper: 6 };
-    this.reserveAmmo = { rifle: 180, shotgun: 48, sniper: 30 };
+    this.weaponId = op.defaultWeapon;
+    this.magAmmo = { rifle: 32, smg: 42, shotgun: 8, sniper: 6, minigun: 80, launcher: 4 };
+    this.reserveAmmo = { rifle: 192, smg: 252, shotgun: 56, sniper: 36, minigun: 320, launcher: 20 };
     this.reloadTimer = 0;
     this.fireCooldown = 0;
     this.isAds = false;
@@ -517,7 +592,7 @@ export class CyberFPSEngine {
     this.score = 0;
     this.kills = 0;
     this.headshots = 0;
-    this.killFeed = [];
+    this.killFeed = [`✨ ${op.name} 已部署战场`];
     this.damageFlash = 0;
     this.phase = 'playing';
 
@@ -545,6 +620,41 @@ export class CyberFPSEngine {
     this.emitHud();
   }
 
+  public triggerOperatorSkill(): void {
+    if (this.phase !== 'playing' || this.skillCooldown > 0) return;
+    const op = OPERATOR_BY_ID[this.operatorId];
+    this.skillCooldown = op.skillCooldownSec;
+    this.skillActiveTimer = op.skillDurationSec;
+    this.audio.playSkill();
+
+    if (op.id === 'ayane') {
+      this.killFeed = [`⚡ ${op.name}发动【${op.skillName}】无限弹匣+射速暴涨！`, ...this.killFeed].slice(0, 4);
+    } else if (op.id === 'rei') {
+      this.killFeed = [`❄️ ${op.name}发动【${op.skillName}】伤害+50% 零后坐力！`, ...this.killFeed].slice(0, 4);
+    } else if (op.id === 'lilith') {
+      this.shield = this.maxShield;
+      this.audio.playExplosion();
+      this.spawnSparks(this.playerPos.clone().setY(1.2), 0xfb923c, 28);
+      const targets = [...this.enemies];
+      let hitCount = 0;
+      for (const e of targets) {
+        if (e.root.position.distanceTo(this.playerPos) <= 13) {
+          this.damageEnemy(e, 95, false, e.root.position.clone().setY(1.2));
+          hitCount++;
+        }
+      }
+      this.killFeed = [`🔥 ${op.name}发动【${op.skillName}】震伤 ${hitCount} 名敌军！`, ...this.killFeed].slice(0, 4);
+    } else if (op.id === 'shion') {
+      this.hp = Math.min(this.maxHp, this.hp + 60);
+      this.shield = this.maxShield;
+      for (const wId of WEAPON_ORDER) {
+        this.reserveAmmo[wId] = Math.min(WEAPONS[wId].maxReserve, this.reserveAmmo[wId] + WEAPONS[wId].magSize * 2);
+      }
+      this.killFeed = [`💚 ${op.name}发动【${op.skillName}】生命护盾与弹药已补给！`, ...this.killFeed].slice(0, 4);
+    }
+    this.emitHud();
+  }
+
   public toggleMute(): boolean {
     const next = !this.audio.isMuted();
     this.audio.setMuted(next);
@@ -566,20 +676,13 @@ export class CyberFPSEngine {
 
   private spawnWave(waveNum: number): void {
     this.wave = waveNum;
-    this.waveBanner = `第 ${waveNum} / ${TOTAL_WAVES} 波敌军入侵`;
+    this.waveBanner = `第 ${waveNum} / ${TOTAL_WAVES} 波自律机娘军团来袭`;
     this.waveBannerTimer = 2.6;
 
     const count = 4 + waveNum * 2;
     const spawnPoints: [number, number][] = [
-      [-22, -22],
-      [22, -22],
-      [0, -24],
-      [-23, -4],
-      [23, -4],
-      [-22, 16],
-      [22, 16],
-      [-10, -23],
-      [10, -23],
+      [-22, -22], [22, -22], [0, -24], [-23, -4], [23, -4],
+      [-22, 16], [22, 16], [-10, -23], [10, -23],
     ];
 
     for (let i = 0; i < count; i++) {
@@ -589,63 +692,85 @@ export class CyberFPSEngine {
       if (waveNum === 5 && i >= count - 2) kind = 'heavy';
 
       const sp = spawnPoints[i % spawnPoints.length];
-      const jitterX = (Math.random() - 0.5) * 4;
-      const jitterZ = (Math.random() - 0.5) * 4;
-      this.spawnEnemy(kind, sp[0] + jitterX, sp[1] + jitterZ);
+      this.spawnEnemy(kind, sp[0] + (Math.random() - 0.5) * 4, sp[1] + (Math.random() - 0.5) * 4);
     }
   }
 
+  /**
+   * 卡通渲染多部件二次元自律女武神/机兵建模（替代纯方块）
+   */
   private spawnEnemy(kind: EnemyKind, x: number, z: number): void {
     const root = new THREE.Group();
-    const scale = kind === 'heavy' ? 1.32 : kind === 'rusher' ? 0.94 : 1.0;
-    const primary = kind === 'heavy' ? 0xa855f7 : kind === 'rusher' ? 0xf43f5e : 0xf97316;
-    const maxHp = kind === 'heavy' ? 230 : kind === 'rusher' ? 75 : 105;
-    const speed = kind === 'heavy' ? 3.2 : kind === 'rusher' ? 7.0 : 4.5;
+    const scale = kind === 'heavy' ? 1.32 : kind === 'rusher' ? 0.96 : 1.02;
+    const primary = kind === 'heavy' ? 0xc084fc : kind === 'rusher' ? 0xf43f5e : 0x38bdf8;
+    const maxHp = kind === 'heavy' ? 240 : kind === 'rusher' ? 80 : 110;
+    const speed = kind === 'heavy' ? 3.3 : kind === 'rusher' ? 7.2 : 4.6;
 
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      metalness: 0.65,
-      roughness: 0.35,
-      emissive: primary,
-      emissiveIntensity: 0.25,
-    });
-    const headMat = new THREE.MeshStandardMaterial({
-      color: primary,
-      emissive: primary,
-      emissiveIntensity: 1.6,
-    });
+    const armorMat = new THREE.MeshToonMaterial({ color: 0xe2e8f0 });
+    const suitMat = new THREE.MeshToonMaterial({ color: 0x1e293b });
+    const glowMat = new THREE.MeshBasicMaterial({ color: primary });
 
-    const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85 * scale, 1.25 * scale, 0.58 * scale), bodyMat);
-    bodyMesh.position.y = 0.9 * scale;
+    // 雕塑感躯干 + 胸甲
+    const bodyMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32 * scale, 0.26 * scale, 1.05 * scale, 10),
+      armorMat,
+    );
+    bodyMesh.position.y = 1.02 * scale;
     bodyMesh.castShadow = true;
     bodyMesh.userData = { enemyId: this.nextEnemyId, part: 'body' };
     root.add(bodyMesh);
 
-    const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46 * scale, 0.44 * scale, 0.46 * scale), headMat);
-    headMesh.position.y = 1.8 * scale;
+    // 护肩装甲 + 发光能量光翼
+    const pauldronGeo = new THREE.SphereGeometry(0.2 * scale, 10, 8);
+    const pL = new THREE.Mesh(pauldronGeo, suitMat);
+    pL.position.set(-0.42 * scale, 1.38 * scale, 0);
+    const pR = pL.clone();
+    pR.position.x = 0.42 * scale;
+    root.add(pL, pR);
+
+    const wingGeo = new THREE.ConeGeometry(0.14 * scale, 0.85 * scale, 5);
+    const wingL = new THREE.Mesh(wingGeo, glowMat);
+    wingL.position.set(-0.48 * scale, 1.45 * scale, -0.25 * scale);
+    wingL.rotation.z = 0.65;
+    const wingR = wingL.clone();
+    wingR.position.x = 0.48 * scale;
+    wingR.rotation.z = -0.65;
+    root.add(wingL, wingR);
+
+    // 二次元头盔 + 发光光环（爆头判定区）
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.28 * scale, 14, 12), armorMat);
+    headMesh.position.y = 1.82 * scale;
     headMesh.castShadow = true;
     headMesh.userData = { enemyId: this.nextEnemyId, part: 'head' };
     root.add(headMesh);
 
-    // 简易腿部与护肩
-    const legGeo = new THREE.BoxGeometry(0.26 * scale, 0.52 * scale, 0.28 * scale);
-    const legL = new THREE.Mesh(legGeo, bodyMat);
-    legL.position.set(-0.22 * scale, 0.26 * scale, 0);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.38 * scale, 0.12 * scale, 0.22 * scale), glowMat);
+    visor.position.set(0, 1.83 * scale, 0.18 * scale);
+    root.add(visor);
+
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34 * scale, 0.025 * scale, 8, 20).rotateX(Math.PI / 2), glowMat);
+    halo.position.y = 2.18 * scale;
+    root.add(halo);
+
+    // 双腿
+    const legGeo = new THREE.CylinderGeometry(0.11 * scale, 0.09 * scale, 0.62 * scale, 8);
+    const legL = new THREE.Mesh(legGeo, suitMat);
+    legL.position.set(-0.18 * scale, 0.31 * scale, 0);
     const legR = legL.clone();
-    legR.position.x = 0.22 * scale;
+    legR.position.x = 0.18 * scale;
     root.add(legL, legR);
 
-    // 头顶血条
+    // 血条
     const hpBg = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.1 * scale, 0.12),
+      new THREE.PlaneGeometry(1.12 * scale, 0.12),
       new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }),
     );
-    hpBg.position.y = 2.32 * scale;
+    hpBg.position.y = 2.48 * scale;
     const hpFill = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.04 * scale, 0.08),
+      new THREE.PlaneGeometry(1.06 * scale, 0.08),
       new THREE.MeshBasicMaterial({ color: primary, side: THREE.DoubleSide }),
     );
-    hpFill.position.set(0, 2.32 * scale, 0.01);
+    hpFill.position.set(0, 2.48 * scale, 0.01);
     root.add(hpBg, hpFill);
 
     root.position.set(x, 0, z);
@@ -682,29 +807,35 @@ export class CyberFPSEngine {
   private tryShoot(): void {
     if (this.fireCooldown > 0 || this.reloadTimer > 0) return;
     const def = WEAPONS[this.weaponId];
-    if (this.magAmmo[this.weaponId] <= 0) {
+
+    const ayaneOverdrive = this.operatorId === 'ayane' && this.skillActiveTimer > 0;
+    const reiPrecision = this.operatorId === 'rei' && this.skillActiveTimer > 0;
+
+    if (!ayaneOverdrive && this.magAmmo[this.weaponId] <= 0) {
       this.startReload();
       return;
     }
 
-    this.magAmmo[this.weaponId] -= 1;
-    this.fireCooldown = def.fireIntervalSec;
-    this.recoilOffset = Math.min(0.16, this.recoilOffset + def.recoilKick * 2.2);
-    this.pitch = THREE.MathUtils.clamp(this.pitch + def.recoilKick * 0.45, -1.35, 1.35);
+    if (!ayaneOverdrive) {
+      this.magAmmo[this.weaponId] -= 1;
+    }
+    this.fireCooldown = ayaneOverdrive ? def.fireIntervalSec * 0.55 : def.fireIntervalSec;
+    const recoilMult = reiPrecision ? 0.15 : 1.0;
+    this.recoilOffset = Math.min(0.16, this.recoilOffset + def.recoilKick * 2.1 * recoilMult);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + def.recoilKick * 0.42 * recoilMult, -1.35, 1.35);
     this.muzzleFlashTimer = 0.05;
     this.audio.playShoot(this.weaponId);
 
     const enemyTargets: THREE.Object3D[] = [];
-    for (const e of this.enemies) {
-      enemyTargets.push(e.headMesh, e.bodyMesh);
-    }
+    for (const e of this.enemies) enemyTargets.push(e.headMesh, e.bodyMesh);
     const allTargets = [...enemyTargets, ...this.wallMeshes];
 
-    const spreadMult = this.isAds ? 0.35 : 1.0;
+    const spreadMult = this.isAds ? 0.32 : 1.0;
     const muzzleWorld = new THREE.Vector3();
     this.muzzleFlashMesh.getWorldPosition(muzzleWorld);
 
     let bestHit: 'none' | 'body' | 'head' = 'none';
+    const dmgBuff = reiPrecision ? 1.5 : 1.0;
 
     for (let p = 0; p < def.pellets; p++) {
       const sx = (Math.random() - 0.5) * def.spread * spreadMult;
@@ -719,20 +850,35 @@ export class CyberFPSEngine {
       if (hits.length > 0) {
         const hit = hits[0];
         endPoint.copy(hit.point);
-        const enemyId = hit.object.userData?.enemyId as number | undefined;
-        const part = hit.object.userData?.part as 'head' | 'body' | undefined;
 
-        if (enemyId !== undefined) {
-          const enemy = this.enemies.find((e) => e.id === enemyId);
-          if (enemy) {
-            const isHead = part === 'head';
-            const dmg = Math.round(def.damage * (isHead ? def.headshotMult : 1));
-            this.damageEnemy(enemy, dmg, isHead, hit.point);
-            if (isHead) bestHit = 'head';
-            else if (bestHit === 'none') bestHit = 'body';
+        if (def.explosiveRadius) {
+          // 赤炎榴弹 AOE 爆破
+          this.audio.playExplosion();
+          this.spawnSparks(hit.point, 0xff2a55, 26);
+          const snapshot = [...this.enemies];
+          for (const e of snapshot) {
+            const dist = e.root.position.clone().setY(1.1).distanceTo(hit.point);
+            if (dist <= def.explosiveRadius) {
+              const falloff = 1 - (dist / def.explosiveRadius) * 0.55;
+              this.damageEnemy(e, Math.round(def.damage * falloff * dmgBuff), false, hit.point);
+              bestHit = 'body';
+            }
           }
         } else {
-          this.spawnSparks(hit.point, def.tracerColor, 5);
+          const enemyId = hit.object.userData?.enemyId as number | undefined;
+          const part = hit.object.userData?.part as 'head' | 'body' | undefined;
+          if (enemyId !== undefined) {
+            const enemy = this.enemies.find((e) => e.id === enemyId);
+            if (enemy) {
+              const isHead = part === 'head';
+              const dmg = Math.round(def.damage * (isHead ? def.headshotMult : 1) * dmgBuff);
+              this.damageEnemy(enemy, dmg, isHead, hit.point);
+              if (isHead) bestHit = 'head';
+              else if (bestHit === 'none') bestHit = 'body';
+            }
+          } else {
+            this.spawnSparks(hit.point, def.tracerColor, 5);
+          }
         }
       }
 
@@ -745,7 +891,7 @@ export class CyberFPSEngine {
       this.audio.playHit(bestHit === 'head');
     }
 
-    if (this.magAmmo[this.weaponId] === 0 && this.reserveAmmo[this.weaponId] > 0) {
+    if (!ayaneOverdrive && this.magAmmo[this.weaponId] === 0 && this.reserveAmmo[this.weaponId] > 0) {
       this.startReload();
     }
   }
@@ -754,13 +900,8 @@ export class CyberFPSEngine {
     enemy.hp -= dmg;
     enemy.hitFlashTimer = 0.1;
     this.spawnSparks(hitPoint, isHeadshot ? 0xff2a55 : 0x38bdf8, isHeadshot ? 12 : 6);
-
-    const ratio = Math.max(0.01, enemy.hp / enemy.maxHp);
-    enemy.hpBarFill.scale.x = ratio;
-
-    if (enemy.hp <= 0) {
-      this.killEnemy(enemy, isHeadshot);
-    }
+    enemy.hpBarFill.scale.x = Math.max(0.01, enemy.hp / enemy.maxHp);
+    if (enemy.hp <= 0) this.killEnemy(enemy, isHeadshot);
   }
 
   private killEnemy(enemy: EnemyEntity, isHeadshot: boolean): void {
@@ -771,29 +912,29 @@ export class CyberFPSEngine {
 
     this.kills += 1;
     if (isHeadshot) this.headshots += 1;
-    const basePts = enemy.kind === 'heavy' ? 300 : enemy.kind === 'rusher' ? 150 : 120;
-    const pts = basePts + (isHeadshot ? 80 : 0);
+    const basePts = enemy.kind === 'heavy' ? 320 : enemy.kind === 'rusher' ? 160 : 120;
+    const pts = basePts + (isHeadshot ? 90 : 0);
     this.score += pts;
 
     const nameMap: Record<EnemyKind, string> = {
-      trooper: '突击机兵',
-      rusher: '疾行刺客',
-      heavy: '重装机甲',
+      trooper: '自律突击兵',
+      rusher: '绯刃刺客',
+      heavy: '重装女武神',
     };
-    const label = `${isHeadshot ? '🎯 爆头击杀' : '击杀'} ${nameMap[enemy.kind]} (+${pts})`;
-    this.killFeed = [label, ...this.killFeed].slice(0, 4);
+    this.killFeed = [
+      `${isHeadshot ? '🎯 爆头击破' : '击破'} ${nameMap[enemy.kind]} (+${pts})`,
+      ...this.killFeed,
+    ].slice(0, 4);
 
-    this.spawnSparks(enemy.root.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xff6b2b, 18);
+    this.spawnSparks(enemy.root.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xf472b6, 18);
 
-    // 概率掉落血包或弹药箱（重装必掉）
-    if (enemy.kind === 'heavy' || Math.random() < 0.36) {
+    if (enemy.kind === 'heavy' || Math.random() < 0.38) {
       this.spawnPickup(
         enemy.root.position.clone().setY(0.65),
         this.hp < 70 || Math.random() < 0.5 ? 'health' : 'ammo',
       );
     }
 
-    // 检查本波是否清空
     if (this.enemies.length === 0) {
       if (this.wave >= TOTAL_WAVES) {
         this.phase = 'victory';
@@ -814,7 +955,7 @@ export class CyberFPSEngine {
     const color = kind === 'health' ? 0x10b981 : 0xfbbf24;
     const mesh = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.42, 0),
-      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.5 }),
+      new THREE.MeshBasicMaterial({ color }),
     );
     group.add(mesh);
     group.position.copy(pos);
@@ -824,7 +965,7 @@ export class CyberFPSEngine {
 
   private spawnTracer(start: THREE.Vector3, end: THREE.Vector3, colorHex: number): void {
     const geo = new THREE.BufferGeometry().setFromPoints([start, end]);
-    const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 });
+    const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 });
     const line = new THREE.Line(geo, mat);
     this.scene.add(line);
     this.tracers.push({ line, life: 0.065 });
@@ -866,7 +1007,6 @@ export class CyberFPSEngine {
           pos.x += (dx / dist) * overlap;
           pos.z += (dz / dist) * overlap;
         } else {
-          // 防止中心卡入
           pos.x += radius;
         }
       }
@@ -901,7 +1041,9 @@ export class CyberFPSEngine {
   private stepSimulation(dt: number): void {
     this.weaponRig.visible = !(this.isAds && this.weaponId === 'sniper');
 
-    // 1. 玩家移动与跳跃
+    if (this.skillCooldown > 0) this.skillCooldown = Math.max(0, this.skillCooldown - dt);
+    if (this.skillActiveTimer > 0) this.skillActiveTimer = Math.max(0, this.skillActiveTimer - dt);
+
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const moveDir = new THREE.Vector3();
@@ -915,12 +1057,11 @@ export class CyberFPSEngine {
     if (isMoving) {
       moveDir.normalize();
       const sprinting = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) && !this.isAds;
-      const speed = this.isAds ? 5.2 : sprinting ? 11.4 : 8.2;
+      const speed = this.isAds ? 5.2 : sprinting ? 11.4 : 8.4;
       this.playerPos.addScaledVector(moveDir, speed * dt);
       this.walkBobPhase += dt * (sprinting ? 13 : 9);
     }
 
-    // 重力与跳跃
     if (!this.onGround || this.verticalVel !== 0) {
       this.verticalVel -= 20 * dt;
       this.playerPos.y += this.verticalVel * dt;
@@ -937,7 +1078,6 @@ export class CyberFPSEngine {
     this.camera.rotation.y = this.yaw;
     this.camera.rotation.x = this.pitch;
 
-    // 2. 武器开火、换弹与 ADS 缩放
     const def = WEAPONS[this.weaponId];
     const targetFov = this.isAds ? def.adsFov : 75;
     this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 12));
@@ -957,7 +1097,10 @@ export class CyberFPSEngine {
       this.tryShoot();
     }
 
-    // 武器模型位置（ADS 居中 + 后坐力 + 换弹倾斜 + 走路晃动）
+    if (this.minigunBarrels && this.isFiring) {
+      this.minigunBarrels.rotation.z += dt * 22;
+    }
+
     this.recoilOffset = THREE.MathUtils.lerp(this.recoilOffset, 0, Math.min(1, dt * 14));
     const bobX = isMoving && this.onGround ? Math.cos(this.walkBobPhase) * 0.012 : 0;
     const bobY = isMoving && this.onGround ? Math.abs(Math.sin(this.walkBobPhase)) * 0.014 : 0;
@@ -980,22 +1123,17 @@ export class CyberFPSEngine {
       this.muzzleLight.intensity = 0;
     }
 
-    // 3. 护盾脱战自动回复
     if (this.shieldRegenDelay > 0) {
       this.shieldRegenDelay -= dt;
     } else if (this.shield < this.maxShield) {
       this.shield = Math.min(this.maxShield, this.shield + 10 * dt);
     }
 
-    // 4. 波次刷新延迟
     if (this.waveDelayTimer > 0) {
       this.waveDelayTimer -= dt;
-      if (this.waveDelayTimer <= 0) {
-        this.spawnWave(this.wave + 1);
-      }
+      if (this.waveDelayTimer <= 0) this.spawnWave(this.wave + 1);
     }
 
-    // 5. 敌人 AI 行为
     for (const e of this.enemies) {
       const toPlayer = new THREE.Vector3(
         this.playerPos.x - e.root.position.x,
@@ -1027,15 +1165,13 @@ export class CyberFPSEngine {
         this.resolveHorizontalCollision(e.root.position, 0.72);
       }
 
-      // 受击闪白
       if (e.hitFlashTimer > 0) {
         e.hitFlashTimer -= dt;
-        (e.bodyMesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.6;
+        (e.bodyMesh.material as THREE.MeshToonMaterial).color.setHex(0xff99aa);
       } else {
-        (e.bodyMesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.25;
+        (e.bodyMesh.material as THREE.MeshToonMaterial).color.setHex(0xe2e8f0);
       }
 
-      // 敌军射击 / 近战
       e.fireCooldown -= dt;
       if (e.fireCooldown <= 0 && dist < 34) {
         if (e.kind === 'rusher' && dist < 3.6) {
@@ -1048,7 +1184,6 @@ export class CyberFPSEngine {
       }
     }
 
-    // 6. 敌军弹道更新
     for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
       const b = this.enemyBullets[i];
       b.life -= dt;
@@ -1066,7 +1201,6 @@ export class CyberFPSEngine {
       }
     }
 
-    // 7. 补给包拾取
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const p = this.pickups[i];
       p.mesh.rotation.y += dt * 2.4;
@@ -1079,9 +1213,12 @@ export class CyberFPSEngine {
           this.shield = Math.min(this.maxShield, this.shield + 25);
           this.killFeed = ['💚 拾取医疗纳米包 (+35 生命)', ...this.killFeed].slice(0, 4);
         } else {
-          this.reserveAmmo.rifle = Math.min(240, this.reserveAmmo.rifle + 60);
-          this.reserveAmmo.shotgun = Math.min(64, this.reserveAmmo.shotgun + 16);
-          this.reserveAmmo.sniper = Math.min(42, this.reserveAmmo.sniper + 10);
+          for (const wId of WEAPON_ORDER) {
+            this.reserveAmmo[wId] = Math.min(
+              WEAPONS[wId].maxReserve,
+              this.reserveAmmo[wId] + WEAPONS[wId].magSize * 2,
+            );
+          }
           this.killFeed = ['🟡 拾取全武器弹药箱', ...this.killFeed].slice(0, 4);
         }
         this.audio.playPickup();
@@ -1090,7 +1227,6 @@ export class CyberFPSEngine {
       }
     }
 
-    // 8. 曳光弹与火花衰减
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       this.tracers[i].life -= dt;
       if (this.tracers[i].life <= 0) {
@@ -1129,7 +1265,7 @@ export class CyberFPSEngine {
     );
     const dir = target.sub(start).normalize();
     const speed = enemy.kind === 'heavy' ? 24 : 21;
-    const color = enemy.kind === 'heavy' ? 0xc084fc : 0xff3b5c;
+    const color = enemy.kind === 'heavy' ? 0xc084fc : 0xf43f5e;
 
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.16, 8, 8),
@@ -1191,12 +1327,13 @@ export class CyberFPSEngine {
     const project = (wx: number, wz: number, kind: RadarBlip['kind']) => {
       const dx = wx - this.playerPos.x;
       const dz = wz - this.playerPos.z;
-      // 转换至玩家朝向局部坐标系（玩家朝向为 -Z）
       const rx = dx * cosY - dz * sinY;
       const rz = dx * sinY + dz * cosY;
-      const nx = THREE.MathUtils.clamp(rx / radarRange, -0.92, 0.92);
-      const ny = THREE.MathUtils.clamp(rz / radarRange, -0.92, 0.92);
-      blips.push({ x: nx, y: ny, kind });
+      blips.push({
+        x: THREE.MathUtils.clamp(rx / radarRange, -0.92, 0.92),
+        y: THREE.MathUtils.clamp(rz / radarRange, -0.92, 0.92),
+        kind,
+      });
     };
 
     for (const e of this.enemies) project(e.root.position.x, e.root.position.z, e.kind);
@@ -1208,6 +1345,9 @@ export class CyberFPSEngine {
     this.onHudUpdate({
       phase: this.phase,
       pointerLocked: this.pointerLocked,
+      operatorId: this.operatorId,
+      skillCooldown: Math.ceil(this.skillCooldown),
+      skillActiveTimer: Number(this.skillActiveTimer.toFixed(1)),
       hp: Math.ceil(this.hp),
       maxHp: this.maxHp,
       shield: Math.ceil(this.shield),

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { RacingAudio } from './audio';
+import { buildVehicleMesh, VEHICLE_BY_ID, type VehicleId } from './vehicles';
 
 export interface RacingHudState {
   phase: 'ready' | 'racing' | 'paused' | 'finished';
+  vehicleId: VehicleId;
   speedKmh: number;
   nitro: number; // 0-100
   isBoosting: boolean;
@@ -24,10 +26,10 @@ interface RivalCar {
   name: string;
   mesh: THREE.Group;
   wheels: THREE.Mesh[];
-  s: number; // 沿赛道累计距离（米）
-  laneX: number; // 横向偏移（米）
+  s: number;
+  laneX: number;
   targetLaneX: number;
-  speed: number; // m/s
+  speed: number;
   baseSpeed: number;
   laneTimer: number;
   passedNearMissCooldown: number;
@@ -46,18 +48,13 @@ interface SparkParticle {
   life: number;
 }
 
-const TRACK_LENGTH = 1600; // 单圈 1600 米
+const TRACK_LENGTH = 1600;
 const TOTAL_LAPS = 3;
 const ROAD_HALF_WIDTH = 9.2;
 
-/**
- * 参数化闭合 3D 赛道中心线（带弯道与起伏坡度）
- * 因为以 2π 周期闭合，单圈终点与起点完全无缝衔接。
- */
 function sampleTrackCenter(s: number): THREE.Vector3 {
   const u = ((s % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH;
   const theta = (u / TRACK_LENGTH) * Math.PI * 2;
-  // 赛道展平为近似椭圆 + S 弯
   const radiusX = 240;
   const radiusZ = 270;
   const x = Math.cos(theta) * radiusX + Math.sin(theta * 3) * 34 + Math.cos(theta * 2) * 18;
@@ -90,7 +87,6 @@ function createAsphaltTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#181c28';
   ctx.fillRect(0, 0, 512, 512);
 
-  // 沥青颗粒质感
   for (let i = 0; i < 3600; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
@@ -99,13 +95,11 @@ function createAsphaltTexture(): THREE.CanvasTexture {
     ctx.fillRect(x, y, 2, 2);
   }
 
-  // 两侧霓虹边线
   ctx.fillStyle = '#00f0ff';
   ctx.fillRect(10, 0, 8, 512);
   ctx.fillStyle = '#ff2a85';
   ctx.fillRect(494, 0, 8, 512);
 
-  // 三车道虚线
   ctx.fillStyle = 'rgba(232, 244, 255, 0.72)';
   for (let y = 0; y < 512; y += 64) {
     ctx.fillRect(172, y + 8, 6, 36);
@@ -128,7 +122,7 @@ function createCheckeredTexture(): THREE.CanvasTexture {
   const size = 16;
   for (let y = 0; y < 64; y += size) {
     for (let x = 0; x < 256; x += size) {
-      ctx.fillStyle = ((x / size + y / size) % 2 === 0) ? '#ffffff' : '#111827';
+      ctx.fillStyle = (x / size + y / size) % 2 === 0 ? '#ffffff' : '#111827';
       ctx.fillRect(x, y, size, size);
     }
   }
@@ -136,149 +130,6 @@ function createCheckeredTexture(): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   return tex;
-}
-
-function buildSupercarMesh(primaryHex: number, accentHex: number, isPlayer: boolean): {
-  group: THREE.Group;
-  wheels: THREE.Mesh[];
-  boostFlames: THREE.Mesh[];
-  brakeLights: THREE.Mesh[];
-} {
-  const group = new THREE.Group();
-
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: primaryHex,
-    metalness: 0.72,
-    roughness: 0.22,
-  });
-  const darkMat = new THREE.MeshStandardMaterial({
-    color: 0x0f172a,
-    metalness: 0.5,
-    roughness: 0.4,
-  });
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
-    metalness: 0.9,
-    roughness: 0.08,
-    emissive: accentHex,
-    emissiveIntensity: 0.15,
-  });
-  const neonMat = new THREE.MeshStandardMaterial({
-    color: accentHex,
-    emissive: accentHex,
-    emissiveIntensity: 2.2,
-  });
-
-  // 底盘
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.52, 4.7), bodyMat);
-  chassis.position.set(0, 0.52, 0);
-  chassis.castShadow = true;
-  chassis.receiveShadow = true;
-  group.add(chassis);
-
-  // 车头楔形
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.34, 1.3), bodyMat);
-  nose.position.set(0, 0.44, 2.35);
-  nose.rotation.x = 0.14;
-  nose.castShadow = true;
-  group.add(nose);
-
-  // 座舱玻璃罩
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.52, 2.15), glassMat);
-  cabin.position.set(0, 0.96, -0.15);
-  cabin.castShadow = true;
-  group.add(cabin);
-
-  // 尾翼
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.08, 0.46), darkMat);
-  wing.position.set(0, 1.15, -2.15);
-  group.add(wing);
-  const strutL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.22), darkMat);
-  strutL.position.set(-0.7, 0.92, -2.12);
-  const strutR = strutL.clone();
-  strutR.position.x = 0.7;
-  group.add(strutL, strutR);
-
-  // 侧裙霓虹灯带
-  const stripL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 3.6), neonMat);
-  stripL.position.set(-1.09, 0.34, 0);
-  const stripR = stripL.clone();
-  stripR.position.x = 1.09;
-  group.add(stripL, stripR);
-
-  // 车头大灯
-  const headMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0xe0f2fe,
-    emissiveIntensity: 3.0,
-  });
-  const headL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.12), headMat);
-  headL.position.set(-0.68, 0.54, 2.95);
-  const headR = headL.clone();
-  headR.position.x = 0.68;
-  group.add(headL, headR);
-
-  // 尾灯
-  const brakeLights: THREE.Mesh[] = [];
-  const tailMat = new THREE.MeshStandardMaterial({
-    color: 0xff2244,
-    emissive: 0xff1133,
-    emissiveIntensity: 2.2,
-  });
-  const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.12), tailMat);
-  tailL.position.set(-0.65, 0.62, -2.38);
-  const tailR = tailL.clone();
-  tailR.position.x = 0.65;
-  group.add(tailL, tailR);
-  brakeLights.push(tailL, tailR);
-
-  // 车轮
-  const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.32, 16);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x0b0f19, roughness: 0.85 });
-  const rimMat = new THREE.MeshStandardMaterial({
-    color: accentHex,
-    emissive: accentHex,
-    emissiveIntensity: 0.9,
-  });
-
-  const wheelPositions: [number, number, number][] = [
-    [-1.08, 0.38, 1.48],
-    [1.08, 0.38, 1.48],
-    [-1.08, 0.38, -1.42],
-    [1.08, 0.38, -1.42],
-  ];
-  const wheels: THREE.Mesh[] = [];
-  for (const [wx, wy, wz] of wheelPositions) {
-    const w = new THREE.Mesh(wheelGeo, tireMat);
-    w.position.set(wx, wy, wz);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 12).rotateZ(Math.PI / 2), rimMat);
-    w.add(rim);
-    group.add(w);
-    wheels.push(w);
-  }
-
-  // 玩家氮气双尾焰
-  const boostFlames: THREE.Mesh[] = [];
-  if (isPlayer) {
-    const flameGeo = new THREE.ConeGeometry(0.2, 1.4, 10);
-    flameGeo.rotateX(-Math.PI / 2);
-    const flameMat = new THREE.MeshBasicMaterial({
-      color: 0x00f0ff,
-      transparent: true,
-      opacity: 0.88,
-    });
-    const flameL = new THREE.Mesh(flameGeo, flameMat);
-    flameL.position.set(-0.42, 0.42, -3.05);
-    flameL.visible = false;
-    const flameR = flameL.clone();
-    flameR.position.x = 0.42;
-    flameR.visible = false;
-    group.add(flameL, flameR);
-    boostFlames.push(flameL, flameR);
-  }
-
-  return { group, wheels, boostFlames, brakeLights };
 }
 
 export class NeonRacingEngine {
@@ -290,6 +141,7 @@ export class NeonRacingEngine {
   private camera: THREE.PerspectiveCamera;
   private audio = new RacingAudio();
 
+  private vehicleId: VehicleId = 'supercar';
   private playerCar!: THREE.Group;
   private playerWheels: THREE.Mesh[] = [];
   private boostFlames: THREE.Mesh[] = [];
@@ -299,11 +151,10 @@ export class NeonRacingEngine {
   private sparks: SparkParticle[] = [];
   private sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
 
-  // 玩家物理状态
   private phase: RacingHudState['phase'] = 'ready';
   private playerS = 0;
   private playerLaneX = 0;
-  private playerSpeed = 0; // m/s (1 m/s = 3.6 km/h)
+  private playerSpeed = 0;
   private lateralVel = 0;
   private nitro = 65;
   private elapsedSec = 0;
@@ -316,7 +167,6 @@ export class NeonRacingEngine {
   private shakeIntensity = 0;
   private lastLap = 1;
 
-  // 输入
   private keys = new Set<string>();
   private touchControls = { left: false, right: false, accel: false, brake: false, boost: false };
 
@@ -344,7 +194,7 @@ export class NeonRacingEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.18;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
@@ -360,26 +210,25 @@ export class NeonRacingEngine {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight(0x60a5fa, 0x1e1b4b, 0.9);
+    const hemi = new THREE.HemisphereLight(0x7dd3fc, 0x1e1b4b, 0.95);
     this.scene.add(hemi);
 
-    const dir = new THREE.DirectionalLight(0xf8fafc, 1.35);
+    const dir = new THREE.DirectionalLight(0xf8fafc, 1.45);
     dir.position.set(120, 180, 90);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
     this.scene.add(dir);
 
-    const magentaLight = new THREE.PointLight(0xff2a85, 3, 450);
+    const magentaLight = new THREE.PointLight(0xff2a85, 3.2, 460);
     magentaLight.position.set(-180, 80, -120);
     this.scene.add(magentaLight);
 
-    const cyanLight = new THREE.PointLight(0x00f0ff, 3, 450);
+    const cyanLight = new THREE.PointLight(0x00f0ff, 3.2, 460);
     cyanLight.position.set(180, 80, 120);
     this.scene.add(cyanLight);
   }
 
   private buildWorld(): void {
-    // 地面网格基底
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(1800, 1800),
       new THREE.MeshStandardMaterial({ color: 0x050711, roughness: 0.95, metalness: 0.1 }),
@@ -388,7 +237,6 @@ export class NeonRacingEngine {
     ground.position.y = -12;
     this.scene.add(ground);
 
-    // 星空粒子
     const starPositions: number[] = [];
     for (let i = 0; i < 900; i++) {
       const r = 420 + Math.random() * 200;
@@ -398,18 +246,17 @@ export class NeonRacingEngine {
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
-    const stars = new THREE.Points(
-      starGeo,
-      new THREE.PointsMaterial({ color: 0xbae6fd, size: 1.6, transparent: true, opacity: 0.85 }),
+    this.scene.add(
+      new THREE.Points(
+        starGeo,
+        new THREE.PointsMaterial({ color: 0xbae6fd, size: 1.6, transparent: true, opacity: 0.85 }),
+      ),
     );
-    this.scene.add(stars);
 
-    // 构筑闭合 3D 赛道网格（自定义 BufferGeometry 贴合弯道与起伏）
     const segments = 320;
     const positions: number[] = [];
     const uvs: number[] = [];
     const indices: number[] = [];
-
     const leftWallPos: number[] = [];
     const rightWallPos: number[] = [];
 
@@ -421,7 +268,6 @@ export class NeonRacingEngine {
 
       positions.push(leftEdge.x, leftEdge.y, leftEdge.z);
       positions.push(rightEdge.x, rightEdge.y, rightEdge.z);
-
       const v = i / segments;
       uvs.push(0, v, 1, v);
 
@@ -457,29 +303,28 @@ export class NeonRacingEngine {
     roadMesh.receiveShadow = true;
     this.scene.add(roadMesh);
 
-    // 两侧半透明发光护栏
     const makeRail = (verts: number[], color: number) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
       g.setIndex(indices);
       g.computeVertexNormals();
-      const m = new THREE.Mesh(
-        g,
-        new THREE.MeshStandardMaterial({
-          color,
-          emissive: color,
-          emissiveIntensity: 0.9,
-          transparent: true,
-          opacity: 0.42,
-          side: THREE.DoubleSide,
-        }),
+      this.scene.add(
+        new THREE.Mesh(
+          g,
+          new THREE.MeshStandardMaterial({
+            color,
+            emissive: color,
+            emissiveIntensity: 0.9,
+            transparent: true,
+            opacity: 0.42,
+            side: THREE.DoubleSide,
+          }),
+        ),
       );
-      this.scene.add(m);
     };
     makeRail(leftWallPos, 0x00f0ff);
     makeRail(rightWallPos, 0xff2a85);
 
-    // 起点 / 终点龙门拱桥
     const startFrame = sampleTrackFrame(0);
     const archGroup = new THREE.Group();
     const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.2 });
@@ -497,7 +342,6 @@ export class NeonRacingEngine {
     archGroup.lookAt(startFrame.pos.clone().add(startFrame.tangent));
     this.scene.add(archGroup);
 
-    // 沿途霓虹路灯与赛博摩天楼
     const poleGeo = new THREE.CylinderGeometry(0.18, 0.22, 10, 6);
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7 });
     const lampMatCyan = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
@@ -520,7 +364,6 @@ export class NeonRacingEngine {
         lamp.lookAt(lamp.position.clone().add(f.tangent));
         this.scene.add(lamp);
 
-        // 远景建筑剪影
         if (s % 110 === 40) {
           const h = 35 + ((s * 17) % 65);
           const w = 14 + ((s * 7) % 16);
@@ -532,7 +375,6 @@ export class NeonRacingEngine {
       }
     }
 
-    // 赛道氮气加速板（每圈 10 块）
     const padGeo = new THREE.PlaneGeometry(3.4, 7.5);
     padGeo.rotateX(-Math.PI / 2);
     const padMat = new THREE.MeshBasicMaterial({
@@ -554,26 +396,41 @@ export class NeonRacingEngine {
     }
   }
 
-  private buildRacers(): void {
-    // 玩家超跑：星曜青蓝
-    const built = buildSupercarMesh(0x0ea5e9, 0x00f0ff, true);
+  private rebuildPlayerMesh(): void {
+    if (this.playerCar) {
+      this.scene.remove(this.playerCar);
+    }
+    const def = VEHICLE_BY_ID[this.vehicleId];
+    const built = buildVehicleMesh(def.id, def.primaryHex, def.accentHex, true);
     this.playerCar = built.group;
     this.playerWheels = built.wheels;
     this.boostFlames = built.boostFlames;
     this.brakeLights = built.brakeLights;
     this.scene.add(this.playerCar);
+    this.syncCarTransforms(0);
+  }
 
-    // 5 辆 AI 对手车
-    const rivalConfigs = [
-      { name: '赤焰幻影', primary: 0xe11d48, accent: 0xff2a85, lane: -5.2, startS: 26, speed: 56 },
-      { name: '紫电幽灵', primary: 0x9333ea, accent: 0xc084fc, lane: 5.2, startS: 52, speed: 59 },
-      { name: '鎏金猎手', primary: 0xd97706, accent: 0xfbbf24, lane: 0, startS: 78, speed: 62 },
-      { name: '翡翠疾风', primary: 0x059669, accent: 0x34d399, lane: -5.2, startS: 108, speed: 64.5 },
-      { name: '暗夜冠军', primary: 0xf8fafc, accent: 0x38bdf8, lane: 5.2, startS: 142, speed: 67.5 },
+  private buildRacers(): void {
+    this.rebuildPlayerMesh();
+
+    const rivalConfigs: {
+      name: string;
+      vehicle: VehicleId;
+      primary: number;
+      accent: number;
+      lane: number;
+      startS: number;
+      speed: number;
+    }[] = [
+      { name: '赤焰 F1 车手', vehicle: 'f1', primary: 0xe11d48, accent: 0xff2a85, lane: -5.2, startS: 26, speed: 58 },
+      { name: '紫电光轮手', vehicle: 'cyberbike', primary: 0x9333ea, accent: 0xc084fc, lane: 5.2, startS: 52, speed: 60.5 },
+      { name: '鎏金肌肉王', vehicle: 'muscle', primary: 0xd97706, accent: 0xfbbf24, lane: 0, startS: 78, speed: 63 },
+      { name: '翡翠重装猎手', vehicle: 'armored_suv', primary: 0x059669, accent: 0x34d399, lane: -5.2, startS: 108, speed: 65 },
+      { name: '暗夜冠军超跑', vehicle: 'supercar', primary: 0xf8fafc, accent: 0x38bdf8, lane: 5.2, startS: 142, speed: 68.5 },
     ];
 
     this.rivals = rivalConfigs.map((cfg, idx) => {
-      const m = buildSupercarMesh(cfg.primary, cfg.accent, false);
+      const m = buildVehicleMesh(cfg.vehicle, cfg.primary, cfg.accent, false);
       this.scene.add(m.group);
       return {
         id: idx,
@@ -591,6 +448,13 @@ export class NeonRacingEngine {
     });
 
     this.syncCarTransforms(0);
+  }
+
+  public setVehicle(id: VehicleId): void {
+    if (this.vehicleId === id) return;
+    this.vehicleId = id;
+    this.rebuildPlayerMesh();
+    this.emitHud();
   }
 
   private bindEvents(): void {
@@ -634,7 +498,8 @@ export class NeonRacingEngine {
     this.audio.start();
     this.resetState();
     this.phase = 'racing';
-    this.triggerCallout('发车！超越全部 5 名对手夺冠！');
+    const def = VEHICLE_BY_ID[this.vehicleId];
+    this.triggerCallout(`${def.name} 已发车！超越 5 名对手夺冠！`);
     this.emitHud();
   }
 
@@ -719,13 +584,14 @@ export class NeonRacingEngine {
 
     const basis = new THREE.Matrix4().makeBasis(pFrame.right, pFrame.up, pFrame.tangent);
     this.playerCar.quaternion.setFromRotationMatrix(basis);
-    // 过弯车身侧倾 + 漂移摆尾
     this.playerCar.rotateY(-steerVisual * 0.14);
-    this.playerCar.rotateZ(steerVisual * 0.08);
+    // 机车压弯倾角更大
+    this.playerCar.rotateZ(steerVisual * (this.vehicleId === 'cyberbike' ? 0.24 : 0.08));
 
-    // 前轮转向视觉
-    this.playerWheels[0].rotation.y = -steerVisual * 0.35;
-    this.playerWheels[1].rotation.y = -steerVisual * 0.35;
+    if (this.playerWheels.length >= 2) {
+      this.playerWheels[0].rotation.y = -steerVisual * 0.35;
+      this.playerWheels[1].rotation.y = -steerVisual * 0.35;
+    }
 
     for (const r of this.rivals) {
       const rf = sampleTrackFrame(r.s);
@@ -745,15 +611,14 @@ export class NeonRacingEngine {
     if (this.phase === 'racing') {
       this.stepSimulation(dt);
     } else if (this.phase === 'ready') {
-      // 待机环绕展示视角
-      const t = now * 0.00035;
+      const t = now * 0.0005;
       const f = sampleTrackFrame(0);
       this.camera.position.set(
-        f.pos.x + Math.cos(t) * 14,
-        f.pos.y + 5.5,
-        f.pos.z + Math.sin(t) * 14,
+        f.pos.x + Math.cos(t) * 8.5,
+        f.pos.y + 3.2,
+        f.pos.z + Math.sin(t) * 8.5,
       );
-      this.camera.lookAt(f.pos.x, f.pos.y + 1.2, f.pos.z);
+      this.camera.lookAt(f.pos.x, f.pos.y + 0.9, f.pos.z);
     }
 
     this.updateSparks(dt);
@@ -768,6 +633,7 @@ export class NeonRacingEngine {
 
   private stepSimulation(dt: number): void {
     this.elapsedSec += dt;
+    const def = VEHICLE_BY_ID[this.vehicleId];
 
     const accel = this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.touchControls.accel;
     const brake = this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.touchControls.brake;
@@ -780,34 +646,32 @@ export class NeonRacingEngine {
       this.touchControls.boost;
 
     const isBoosting = wantBoost && this.nitro > 2 && this.playerSpeed > 12;
-    const maxSpeed = isBoosting ? 106 : 78; // 381 km/h vs 280 km/h
+    const maxSpeed = isBoosting ? def.boostSpeed : def.maxSpeed;
 
     if (isBoosting) {
       this.nitro = Math.max(0, this.nitro - 26 * dt);
-      this.playerSpeed += 58 * dt;
+      this.playerSpeed += (def.accel + 22) * dt;
     } else {
       this.nitro = Math.min(100, this.nitro + 4.5 * dt);
     }
 
     if (accel) {
-      this.playerSpeed += 34 * dt;
+      this.playerSpeed += def.accel * dt;
     } else if (brake) {
-      this.playerSpeed -= 52 * dt;
+      this.playerSpeed -= 54 * dt;
     } else {
       this.playerSpeed -= 14 * dt;
     }
 
     this.playerSpeed = THREE.MathUtils.clamp(this.playerSpeed, 0, maxSpeed);
 
-    // 转向物理
     const steerInput = (right ? 1 : 0) - (left ? 1 : 0);
     const speedFactor = Math.min(1, this.playerSpeed / 22);
-    const targetLatVel = steerInput * 14.5 * speedFactor;
+    const targetLatVel = steerInput * def.handling * speedFactor;
     this.lateralVel = THREE.MathUtils.lerp(this.lateralVel, targetLatVel, Math.min(1, dt * 8.5));
     this.playerLaneX += this.lateralVel * dt;
 
-    // 护栏碰撞摩擦
-    const maxLane = ROAD_HALF_WIDTH - 1.5;
+    const maxLane = ROAD_HALF_WIDTH - (this.vehicleId === 'cyberbike' ? 1.0 : 1.5);
     if (Math.abs(this.playerLaneX) > maxLane) {
       this.playerLaneX = Math.sign(this.playerLaneX) * maxLane;
       this.playerSpeed *= 0.96;
@@ -815,27 +679,20 @@ export class NeonRacingEngine {
     }
 
     this.playerS += this.playerSpeed * dt;
-
     const speedKmh = Math.round(this.playerSpeed * 3.6);
     if (speedKmh > this.bestSpeedKmh) this.bestSpeedKmh = speedKmh;
 
-    // 尾焰与刹车灯
     for (const f of this.boostFlames) {
       f.visible = isBoosting;
-      if (isBoosting) {
-        f.scale.set(1, 1, 0.85 + Math.random() * 0.5);
-      }
+      if (isBoosting) f.scale.set(1, 1, 0.85 + Math.random() * 0.5);
     }
     for (const b of this.brakeLights) {
       (b.material as THREE.MeshStandardMaterial).emissiveIntensity = brake ? 5.5 : 2.0;
     }
-
-    // 车轮滚动
     for (const w of this.playerWheels) {
       w.rotation.x += this.playerSpeed * dt * 2.2;
     }
 
-    // 加速板检测
     const playerModS = ((this.playerS % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH;
     for (const pad of this.boostPads) {
       if (pad.cooldown > 0) pad.cooldown -= dt;
@@ -846,13 +703,14 @@ export class NeonRacingEngine {
       ) {
         pad.cooldown = 1.6;
         this.nitro = Math.min(100, this.nitro + 28);
-        this.playerSpeed = Math.min(106, this.playerSpeed + 22);
+        this.playerSpeed = Math.min(def.boostSpeed, this.playerSpeed + 22);
         this.audio.playBoostPad();
         this.triggerCallout('霓虹加速带！氮气 +28%');
       }
     }
 
-    // 更新 AI 对手 + 碰撞 + 极限擦车判定
+    const hitHalfWidth = this.vehicleId === 'cyberbike' ? 1.45 : 1.95;
+
     for (const r of this.rivals) {
       r.laneTimer -= dt;
       if (r.laneTimer <= 0) {
@@ -862,7 +720,6 @@ export class NeonRacingEngine {
       }
       r.laneX = THREE.MathUtils.lerp(r.laneX, r.targetLaneX, Math.min(1, dt * 2.4));
 
-      // 轻微橡皮筋机制：保持比赛紧张感
       const gap = this.playerS - r.s;
       let targetSpeed = r.baseSpeed;
       if (gap > 140) targetSpeed += 7.5;
@@ -876,21 +733,24 @@ export class NeonRacingEngine {
       const ds = Math.abs(this.playerS - r.s);
       const dx = Math.abs(this.playerLaneX - r.laneX);
 
-      // 碰撞检测
-      if (ds < 4.4 && dx < 1.95) {
-        this.playerSpeed = Math.max(16, this.playerSpeed * 0.58);
+      if (ds < 4.4 && dx < hitHalfWidth) {
+        this.playerSpeed = Math.max(16, this.playerSpeed * def.crashResist);
         const pushDir = this.playerLaneX >= r.laneX ? 1 : -1;
         this.playerLaneX = THREE.MathUtils.clamp(this.playerLaneX + pushDir * 1.4, -maxLane, maxLane);
         this.combo = 0;
-        this.shakeIntensity = 0.75;
+        this.shakeIntensity = 0.72;
         this.audio.playCollision();
         this.spawnSparks(this.playerCar.position.clone().add(new THREE.Vector3(0, 0.8, 0)), 0xffaa00, 18);
-        this.triggerCallout(`与 ${r.name} 发生剐蹭！车速骤降`);
+        this.triggerCallout(
+          def.id === 'armored_suv'
+            ? `泰坦装甲硬撞 ${r.name}！稳如泰山`
+            : `与 ${r.name} 发生剐蹭！车速骤降`,
+        );
       } else if (
         r.passedNearMissCooldown <= 0 &&
         ds < 5.5 &&
-        dx >= 1.95 &&
-        dx < 4.2 &&
+        dx >= hitHalfWidth &&
+        dx < 4.4 &&
         this.playerSpeed > 42
       ) {
         r.passedNearMissCooldown = 2.0;
@@ -911,7 +771,6 @@ export class NeonRacingEngine {
       this.calloutTime = Math.max(0, this.calloutTime - dt);
     }
 
-    // 圈数与完赛判定
     const currentLap = Math.floor(this.playerS / TRACK_LENGTH) + 1;
     if (currentLap > this.lastLap) {
       this.lastLap = currentLap;
@@ -928,7 +787,6 @@ export class NeonRacingEngine {
       }
     }
 
-    // 同步车辆位置与动态追尾相机
     this.syncCarTransforms(steerInput);
 
     const pFrame = sampleTrackFrame(this.playerS);
@@ -952,7 +810,7 @@ export class NeonRacingEngine {
       .addScaledVector(pFrame.up, 1.4);
     this.camera.lookAt(lookTarget);
 
-    const targetFov = isBoosting ? 83 : 66 + (this.playerSpeed / 78) * 9;
+    const targetFov = isBoosting ? 84 : 66 + (this.playerSpeed / def.maxSpeed) * 9;
     this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 6));
     this.camera.updateProjectionMatrix();
 
@@ -985,6 +843,7 @@ export class NeonRacingEngine {
 
     this.onHudUpdate({
       phase: this.phase,
+      vehicleId: this.vehicleId,
       speedKmh: Math.round(this.playerSpeed * 3.6),
       nitro: Math.round(this.nitro),
       isBoosting: this.phase === 'racing' && wantBoost && this.nitro > 2 && this.playerSpeed > 12,

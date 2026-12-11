@@ -1,7 +1,7 @@
 import type { WeaponId } from './weapons';
 
 /**
- * Web Audio 合成枪战音效：三类枪械开火、换弹、命中、爆头、受击与拾取补给
+ * Web Audio 合成枪战音效：6 类武器开火、榴弹爆破、特工技能、换弹、命中与爆头
  */
 export class FPSAudio {
   private ctx: AudioContext | null = null;
@@ -33,8 +33,17 @@ export class FPSAudio {
     if (!ctx) return;
     const t = ctx.currentTime;
 
-    // 噪音爆裂声
-    const duration = weapon === 'shotgun' ? 0.24 : weapon === 'sniper' ? 0.3 : 0.11;
+    const duration =
+      weapon === 'launcher'
+        ? 0.34
+        : weapon === 'shotgun'
+          ? 0.24
+          : weapon === 'sniper'
+            ? 0.3
+            : weapon === 'smg' || weapon === 'minigun'
+              ? 0.075
+              : 0.11;
+
     const size = Math.floor(ctx.sampleRate * duration);
     const buf = ctx.createBuffer(1, size, ctx.sampleRate);
     const data = buf.getChannelData(0);
@@ -45,11 +54,23 @@ export class FPSAudio {
     noise.buffer = buf;
 
     const filter = ctx.createBiquadFilter();
-    filter.type = weapon === 'shotgun' ? 'lowpass' : 'bandpass';
-    filter.frequency.value = weapon === 'shotgun' ? 680 : weapon === 'sniper' ? 1400 : 1100;
+    filter.type = weapon === 'shotgun' || weapon === 'launcher' ? 'lowpass' : 'bandpass';
+    filter.frequency.value =
+      weapon === 'launcher'
+        ? 420
+        : weapon === 'shotgun'
+          ? 680
+          : weapon === 'sniper'
+            ? 1450
+            : weapon === 'smg'
+              ? 1650
+              : 1100;
 
     const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(weapon === 'shotgun' ? 0.34 : 0.22, t);
+    nGain.gain.setValueAtTime(
+      weapon === 'shotgun' || weapon === 'launcher' ? 0.34 : weapon === 'minigun' ? 0.15 : 0.21,
+      t,
+    );
     nGain.gain.exponentialRampToValueAtTime(0.001, t + duration);
 
     noise.connect(filter);
@@ -57,20 +78,70 @@ export class FPSAudio {
     nGain.connect(ctx.destination);
     noise.start(t);
 
-    // 科幻能量音头
     const osc = ctx.createOscillator();
     const oGain = ctx.createGain();
-    osc.type = weapon === 'sniper' ? 'sawtooth' : 'triangle';
-    const startFreq = weapon === 'sniper' ? 980 : weapon === 'shotgun' ? 210 : 480;
-    const endFreq = weapon === 'sniper' ? 120 : 65;
+    osc.type = weapon === 'sniper' ? 'sawtooth' : weapon === 'launcher' ? 'sine' : 'triangle';
+    const startFreq =
+      weapon === 'sniper'
+        ? 1020
+        : weapon === 'launcher'
+          ? 180
+          : weapon === 'shotgun'
+            ? 210
+            : weapon === 'smg'
+              ? 640
+              : 480;
+    const endFreq = weapon === 'sniper' ? 130 : 55;
     osc.frequency.setValueAtTime(startFreq, t);
     osc.frequency.exponentialRampToValueAtTime(endFreq, t + duration * 0.9);
-    oGain.gain.setValueAtTime(0.18, t);
+    oGain.gain.setValueAtTime(0.16, t);
     oGain.gain.exponentialRampToValueAtTime(0.001, t + duration * 0.9);
     osc.connect(oGain);
     oGain.connect(ctx.destination);
     osc.start(t);
     osc.stop(t + duration);
+  }
+
+  public playExplosion(): void {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const size = Math.floor(ctx.sampleRate * 0.42);
+    const buf = ctx.createBuffer(1, size, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < size; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (size * 0.34));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 320;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.42, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(t);
+  }
+
+  public playSkill(): void {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    [523.25, 659.25, 1046.5].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t + i * 0.06);
+      gain.gain.setValueAtTime(0.16, t + i * 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.06 + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t + i * 0.06);
+      osc.stop(t + i * 0.06 + 0.25);
+    });
   }
 
   public playHit(headshot: boolean): void {

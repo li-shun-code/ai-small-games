@@ -14,9 +14,11 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { NeonRacingEngine, type RacingHudState } from './racingEngine';
+import { VEHICLE_BY_ID, VEHICLES } from './vehicles';
 
 const INITIAL_HUD: RacingHudState = {
   phase: 'ready',
+  vehicleId: 'supercar',
   speedKmh: 0,
   nitro: 65,
   isBoosting: false,
@@ -58,10 +60,7 @@ export default function NeonRacingPage() {
     };
   }, []);
 
-  const handleToggleMute = () => {
-    if (!engineRef.current) return;
-    setMuted(engineRef.current.toggleMute());
-  };
+  const selectedVehicle = VEHICLE_BY_ID[hud.vehicleId];
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#060814] text-slate-100 select-none">
@@ -89,7 +88,7 @@ export default function NeonRacingPage() {
             variant="outline"
             size="icon"
             className="border-cyan-400/35 bg-slate-950/75 text-slate-100 backdrop-blur hover:border-cyan-300 hover:bg-slate-900"
-            onClick={handleToggleMute}
+            onClick={() => engineRef.current && setMuted(engineRef.current.toggleMute())}
             title={muted ? '开启音效' : '静音'}
           >
             {muted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4 text-cyan-300" />}
@@ -107,7 +106,6 @@ export default function NeonRacingPage() {
           )}
         </div>
 
-        {/* 赛事仪表：名次 / 圈数 / 用时 */}
         {hud.phase !== 'ready' && (
           <div className="flex items-center gap-3 rounded-2xl border border-cyan-400/30 bg-slate-950/75 px-4 py-2 backdrop-blur-md">
             <div className="text-center">
@@ -136,7 +134,6 @@ export default function NeonRacingPage() {
         )}
       </header>
 
-      {/* 居中事件提示（极限擦车 / 加速带 / 圈数） */}
       {hud.calloutText && hud.phase === 'racing' && (
         <div className="pointer-events-none absolute inset-x-0 top-24 z-20 flex justify-center">
           <div className="rounded-full border border-cyan-300/50 bg-slate-950/80 px-5 py-1.5 text-sm font-bold tracking-wider text-cyan-200 shadow-[0_0_24px_rgba(0,240,255,0.35)] backdrop-blur">
@@ -145,14 +142,13 @@ export default function NeonRacingPage() {
         </div>
       )}
 
-      {/* 右下角速度表 & 氮气条 */}
       {hud.phase === 'racing' && (
         <div className="pointer-events-none absolute right-5 bottom-5 z-20 flex flex-col items-end gap-2">
           <div className="w-56 rounded-2xl border border-cyan-400/35 bg-slate-950/80 p-4 backdrop-blur-md">
             <div className="flex items-baseline justify-between">
               <div className="flex items-center gap-1.5 text-xs text-cyan-300">
                 <Gauge className="h-4 w-4" />
-                <span>SPEED</span>
+                <span>{selectedVehicle.name}</span>
               </div>
               <div className="font-mono text-4xl font-black tracking-tight text-white">
                 {hud.speedKmh}
@@ -190,7 +186,6 @@ export default function NeonRacingPage() {
         </div>
       )}
 
-      {/* 左下角键位提示（桌面）+ 触屏按键（移动） */}
       {hud.phase === 'racing' && (
         <>
           <div className="pointer-events-none absolute bottom-5 left-5 z-20 hidden rounded-xl border border-white/10 bg-slate-950/65 px-3.5 py-2 text-[11px] text-slate-300 backdrop-blur sm:block">
@@ -237,47 +232,87 @@ export default function NeonRacingPage() {
         </>
       )}
 
-      {/* 开始界面 */}
+      {/* 3D 车库选车 + 发车界面（保留上方视野观看 3D 旋转车辆） */}
       {hud.phase === 'ready' && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[3px]">
-          <div className="w-full max-w-lg rounded-3xl border border-cyan-400/40 bg-slate-950/90 p-7 text-center shadow-[0_0_60px_rgba(0,240,255,0.2)]">
-            <div className="mx-auto mb-3 inline-flex items-center gap-1.5 rounded-full border border-pink-400/40 bg-pink-500/15 px-3 py-1 text-xs font-semibold text-pink-300">
+        <div className="pointer-events-none absolute inset-0 z-30 flex flex-col justify-between p-4 sm:p-6">
+          <div className="mt-12 text-center">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-pink-400/40 bg-slate-950/80 px-3 py-1 text-xs font-semibold text-pink-300 backdrop-blur">
               <Zap className="h-3.5 w-3.5" />
-              Three.js 实时 3D 赛车
+              Three.js 3D 曲面建模 · 5 款座驾任选
             </div>
-            <h1 className="bg-gradient-to-r from-cyan-300 via-white to-pink-400 bg-clip-text text-4xl font-black tracking-wider text-transparent">
+            <h1 className="mt-2 bg-gradient-to-r from-cyan-300 via-white to-pink-400 bg-clip-text text-3xl font-black tracking-wider text-transparent sm:text-4xl">
               极速霓虹：暗夜狂飙
             </h1>
-            <p className="mt-3 text-sm leading-6 text-slate-300">
-              驾驭星曜超跑征服三圈起伏霓虹高架赛道！高速贴近对手触发「极限擦车」狂充氮气，踩上加速带飙破 380 km/h，从第 6 位逆袭夺冠。
-            </p>
-            <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-slate-900/70 p-3 text-xs text-slate-300">
-              <div>
-                <div className="font-bold text-cyan-300">WASD / 方向键</div>
-                <div className="mt-0.5 text-[11px] text-slate-400">油门、刹车、转向</div>
-              </div>
-              <div>
-                <div className="font-bold text-pink-300">Space / Shift</div>
-                <div className="mt-0.5 text-[11px] text-slate-400">氮气极限加速</div>
-              </div>
-              <div>
-                <div className="font-bold text-amber-300">极限擦车</div>
-                <div className="mt-0.5 text-[11px] text-slate-400">高速近身充能</div>
-              </div>
+          </div>
+
+          <div className="pointer-events-auto mx-auto w-full max-w-4xl rounded-3xl border border-cyan-400/35 bg-slate-950/85 p-4 backdrop-blur-md sm:p-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {VEHICLES.map((v) => {
+                const active = v.id === hud.vehicleId;
+                return (
+                  <button
+                    key={v.id}
+                    onClick={() => engineRef.current?.setVehicle(v.id)}
+                    className={`rounded-2xl border p-2.5 text-left transition ${
+                      active
+                        ? 'border-cyan-300 bg-cyan-500/20 shadow-[0_0_20px_rgba(0,240,255,0.25)]'
+                        : 'border-white/10 bg-slate-900/75 hover:border-white/30'
+                    }`}
+                  >
+                    <div className="text-[10px] text-cyan-300">{v.category}</div>
+                    <div className="mt-0.5 text-xs font-bold text-white">{v.name}</div>
+                  </button>
+                );
+              })}
             </div>
-            <Button
-              size="lg"
-              className="mt-6 w-full gap-2 bg-gradient-to-r from-cyan-500 to-pink-500 text-base font-bold text-white shadow-[0_0_30px_rgba(0,240,255,0.35)] hover:from-cyan-400 hover:to-pink-400"
-              onClick={() => engineRef.current?.startRace()}
-            >
-              <Play className="h-5 w-5" />
-              点火发车（3 圈锦标赛）
-            </Button>
+
+            <div className="mt-4 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-4 sm:flex-row">
+              <div className="w-full flex-1">
+                <div className="text-xs text-slate-300">{selectedVehicle.desc}</div>
+                <div className="mt-2.5 grid grid-cols-3 gap-3 text-[11px]">
+                  <div>
+                    <div className="flex justify-between text-slate-400">
+                      <span>极速</span>
+                      <span className="font-mono text-cyan-300">{selectedVehicle.stats.speed}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full bg-slate-800">
+                      <div className="h-full rounded-full bg-cyan-400" style={{ width: `${selectedVehicle.stats.speed}%` }} />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-slate-400">
+                      <span>加速</span>
+                      <span className="font-mono text-pink-300">{selectedVehicle.stats.accel}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full bg-slate-800">
+                      <div className="h-full rounded-full bg-pink-400" style={{ width: `${selectedVehicle.stats.accel}%` }} />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-slate-400">
+                      <span>操控</span>
+                      <span className="font-mono text-amber-300">{selectedVehicle.stats.handling}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full bg-slate-800">
+                      <div className="h-full rounded-full bg-amber-400" style={{ width: `${selectedVehicle.stats.handling}%` }} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <Button
+                size="lg"
+                className="w-full shrink-0 gap-2 bg-gradient-to-r from-cyan-500 to-pink-500 px-7 text-base font-bold text-white shadow-[0_0_30px_rgba(0,240,255,0.35)] hover:from-cyan-400 hover:to-pink-400 sm:w-auto"
+                onClick={() => engineRef.current?.startRace()}
+              >
+                <Play className="h-5 w-5" />
+                驾驶 {selectedVehicle.name} 发车
+              </Button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* 暂停弹窗 */}
       {hud.phase === 'paused' && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-3xl border border-cyan-400/35 bg-slate-950/95 p-6 text-center">
@@ -311,7 +346,6 @@ export default function NeonRacingPage() {
         </div>
       )}
 
-      {/* 完赛结算 */}
       {hud.phase === 'finished' && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-md">
           <div className="w-full max-w-md rounded-3xl border border-cyan-400/45 bg-slate-950/95 p-7 text-center shadow-[0_0_70px_rgba(0,240,255,0.28)]">
