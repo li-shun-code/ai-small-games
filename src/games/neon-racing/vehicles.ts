@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cloneNormalizedModel, loadCachedGLTF } from '@/core/gltfLoader';
 
 export type VehicleId = 'supercar' | 'f1' | 'muscle' | 'cyberbike' | 'armored_suv';
 
@@ -399,4 +400,93 @@ export function buildVehicleMesh(
   }
 
   return { group, wheels, boostFlames, brakeLights };
+}
+
+/**
+ * 异步挂载真实高精度 .glb 3D 车辆模型（法拉利 458 / 运动跑车），
+ * 自动按车型定制金属漆涂装并保留氮气尾焰与霓虹底盘光效。
+ */
+export async function upgradeVehicleWithGLB(
+  built: BuiltVehicleMesh,
+  vehicleId: VehicleId,
+  primaryHex: number,
+  accentHex: number,
+): Promise<void> {
+  if (vehicleId === 'cyberbike') return;
+
+  const modelUrl =
+    vehicleId === 'armored_suv'
+      ? './assets/models/toycar.glb'
+      : './assets/models/ferrari.glb';
+
+  const gltf = await loadCachedGLTF(modelUrl);
+  if (!gltf) return;
+
+  const targetHeight = vehicleId === 'armored_suv' ? 1.55 : vehicleId === 'f1' ? 1.18 : 1.32;
+  const rotateY = vehicleId === 'armored_suv' ? Math.PI / 2 : Math.PI;
+  const hiPoly = cloneNormalizedModel(gltf, targetHeight, rotateY);
+
+  const paintMat = new THREE.MeshPhysicalMaterial({
+    color: primaryHex,
+    metalness: 0.72,
+    roughness: 0.18,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+  });
+  const rimAccentMat = new THREE.MeshStandardMaterial({
+    color: accentHex,
+    metalness: 0.85,
+    roughness: 0.2,
+    emissive: accentHex,
+    emissiveIntensity: 0.35,
+  });
+
+  const realWheels: THREE.Mesh[] = [];
+  hiPoly.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const name = (mesh.name || '').toLowerCase();
+    const matName = Array.isArray(mesh.material)
+      ? ''
+      : ((mesh.material as THREE.Material)?.name || '').toLowerCase();
+
+    if (name.includes('body') || matName.includes('body') || matName.includes('paint')) {
+      mesh.material = paintMat;
+    } else if (name.includes('rim') || matName.includes('rim')) {
+      mesh.material = rimAccentMat;
+    }
+    if (
+      name.includes('wheel_fl') ||
+      name.includes('wheel_fr') ||
+      name.includes('wheel_rl') ||
+      name.includes('wheel_rr')
+    ) {
+      realWheels.push(mesh);
+    }
+  });
+
+  const keepSet = new Set<THREE.Object3D>(built.boostFlames);
+  for (let i = built.group.children.length - 1; i >= 0; i--) {
+    const child = built.group.children[i];
+    if (!keepSet.has(child)) {
+      built.group.remove(child);
+    }
+  }
+
+  const underglow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.1, 4.3).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      color: accentHex,
+      transparent: true,
+      opacity: 0.32,
+      side: THREE.DoubleSide,
+    }),
+  );
+  underglow.position.y = 0.08;
+
+  built.group.add(hiPoly, underglow);
+  if (realWheels.length > 0) {
+    built.wheels.length = 0;
+    built.wheels.push(...realWheels);
+  }
 }

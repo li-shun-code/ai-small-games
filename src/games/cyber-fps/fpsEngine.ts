@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cloneNormalizedModel, loadCachedGLTF } from '@/core/gltfLoader';
 import { FPSAudio } from './audio';
 import { OPERATOR_BY_ID, type OperatorId } from './operators';
 import { WEAPON_ORDER, WEAPONS, type WeaponId } from './weapons';
@@ -775,6 +776,26 @@ export class CyberFPSEngine {
 
     root.position.set(x, 0, z);
     this.scene.add(root);
+
+    const modelPath =
+      kind === 'rusher'
+        ? './assets/models/anime_valkyrie.vrm'
+        : kind === 'heavy'
+          ? './assets/models/RobotExpressive.glb'
+          : './assets/models/Soldier.glb';
+    loadCachedGLTF(modelPath).then((gltf) => {
+      if (!gltf || this.disposed) return;
+      const hiModel = cloneNormalizedModel(gltf, 2.05 * scale, kind === 'trooper' ? Math.PI : 0);
+      const keep = new Set<THREE.Object3D>([bodyMesh, headMesh, hpBg, hpFill]);
+      for (let i = root.children.length - 1; i >= 0; i--) {
+        if (!keep.has(root.children[i])) root.remove(root.children[i]);
+      }
+      (bodyMesh.material as THREE.MeshToonMaterial).transparent = true;
+      (bodyMesh.material as THREE.MeshToonMaterial).opacity = 0;
+      (headMesh.material as THREE.MeshToonMaterial).transparent = true;
+      (headMesh.material as THREE.MeshToonMaterial).opacity = 0;
+      root.add(hiModel);
+    });
 
     this.enemies.push({
       id: this.nextEnemyId++,

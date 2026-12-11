@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { RacingAudio } from './audio';
-import { buildVehicleMesh, VEHICLE_BY_ID, type VehicleId } from './vehicles';
+import {
+  buildVehicleMesh,
+  upgradeVehicleWithGLB,
+  VEHICLE_BY_ID,
+  type VehicleId,
+} from './vehicles';
 
 export interface RacingHudState {
   phase: 'ready' | 'racing' | 'paused' | 'finished';
@@ -408,6 +413,8 @@ export class NeonRacingEngine {
     this.brakeLights = built.brakeLights;
     this.scene.add(this.playerCar);
     this.syncCarTransforms(0);
+    // 异步无缝升级为高精度 .glb 实车模型（法拉利 458 / 运动跑车）
+    upgradeVehicleWithGLB(built, def.id, def.primaryHex, def.accentHex).catch(() => {});
   }
 
   private buildRacers(): void {
@@ -432,6 +439,7 @@ export class NeonRacingEngine {
     this.rivals = rivalConfigs.map((cfg, idx) => {
       const m = buildVehicleMesh(cfg.vehicle, cfg.primary, cfg.accent, false);
       this.scene.add(m.group);
+      upgradeVehicleWithGLB(m, cfg.vehicle, cfg.primary, cfg.accent).catch(() => {});
       return {
         id: idx,
         name: cfg.name,
