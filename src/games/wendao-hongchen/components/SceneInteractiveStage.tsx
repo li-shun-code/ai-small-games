@@ -7,6 +7,8 @@ import {
   ChevronUp,
   Coins,
   Compass,
+  Eye,
+  EyeOff,
   Gavel,
   Gift,
   Heart,
@@ -34,6 +36,7 @@ import { ITEM_CATALOG, ITEM_LIST } from '../data/items';
 import { MAIN_QUEST_STEPS, MAP_SCENE_BY_ID, WORLD_REGION_BY_ID } from '../data/mainQuests';
 import { CHARACTER_OUTFITS, resolveStoryOutfit, type OutfitId } from '../data/outfits';
 import { REALMS } from '../data/world';
+import { evaluateRelationshipStage } from '../engine/relationshipEngine';
 import { STORY_PUZZLE_BY_ID, STORY_PUZZLES } from '../engine/storyLoader';
 import { useXiuxianStore } from '../store/useXiuxianStore';
 import type { CharacterId } from '../types';
@@ -106,6 +109,8 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
 
   const [charMenuOpen, setCharMenuOpen] = useState(false);
   const [freeActionsOpen, setFreeActionsOpen] = useState(false);
+  const [hideHud, setHideHud] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [aiInput, setAiInput] = useState('');
   const [selectedAssists, setSelectedAssists] = useState<CharacterId[]>([
     'shen_yanqiu',
@@ -446,56 +451,100 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                 ? '当面论道增进红颜情缘'
                 : currentQuest.nextCtaLabel;
 
+  const relEval = evaluateRelationshipStage(activeCharId, activeCharRt, save.worldFlags);
+  const isNarrationOrSystem =
+    storyLoading ||
+    Boolean(
+      activeBeat &&
+        (activeBeat.hidePortrait ||
+          (activeBeat.speakerLabel && /旁白|内心|独白/.test(activeBeat.speakerLabel))),
+    );
+
   return (
     <div className="relative z-10 flex flex-1 flex-col justify-between px-3 pb-4 pt-3 sm:px-6 lg:px-10">
-      {/* 极简顶部：左上「打开世界舆图 + 宗门·殿宇坐标」与右上「人物互动菜单」 */}
+      {/* 极简顶部：左上「世界舆图 + 宗门·殿宇坐标」与右上「隐藏界面 + 人物互动菜单」 */}
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => openWorldMap(null)}
-            className="gap-1.5 border-amber-400/45 bg-black/60 text-amber-100 backdrop-blur-md hover:bg-amber-500/20"
-          >
-            <Map className="h-3.5 w-3.5 text-amber-300" />
-            世界舆图
-          </Button>
-          <button
-            type="button"
-            onClick={() => openWorldMap(scene.regionId)}
-            title="查看本宗门各殿"
-            className="rounded-full border border-white/15 bg-black/45 px-3 py-1 font-serif-cn text-xs font-semibold text-amber-200/95 backdrop-blur-md transition hover:border-amber-300/60 cursor-pointer"
-          >
-            {currentRegion.name} · {scene.name}
-          </button>
-        </div>
+        {!hideHud ? (
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => openWorldMap(null)}
+              className="gap-1.5 border-[#C5A46D]/45 bg-[#121923]/80 text-[#E8DFCA] backdrop-blur-md hover:border-[#C5A46D] hover:bg-[#24352F]/90"
+            >
+              <Map className="h-3.5 w-3.5 text-[#C5A46D]" />
+              世界舆图
+            </Button>
+            <button
+              type="button"
+              onClick={() => openWorldMap(scene.regionId)}
+              title="查看本宗门各殿"
+              className="rounded-full border border-[#C5A46D]/30 bg-[#121923]/75 px-3 py-1 font-serif-cn text-xs font-semibold text-[#E8DFCA] backdrop-blur-md transition hover:border-[#C5A46D]/80 cursor-pointer"
+            >
+              {currentRegion.name} · {scene.name}
+            </button>
+          </div>
+        ) : (
+          <div />
+        )}
 
-        <div className="relative">
+        <div className="relative flex items-center gap-1.5">
           <Button
             size="sm"
             variant="outline"
             onClick={() => {
               sfx.click();
-              setCharMenuOpen((v) => !v);
+              setHideHud((v) => !v);
+              setCharMenuOpen(false);
             }}
-            className="gap-1.5 border-amber-400/35 bg-black/55 text-amber-100 backdrop-blur-md hover:bg-amber-500/20"
+            title={hideHud ? '恢复对话与操作界面' : '隐藏界面，纯粹欣赏立绘与仙境'}
+            className="gap-1.5 border-[#C5A46D]/35 bg-[#121923]/80 text-[#E8DFCA] backdrop-blur-md hover:border-[#C5A46D] hover:bg-[#24352F]/90"
           >
-            <Heart className="h-3.5 w-3.5 text-rose-400" />
-            <span>{activeCharDef.name}</span>
-            <span className="text-[11px] text-amber-300">{activeCharRt.relation}</span>
+            {hideHud ? (
+              <>
+                <Eye className="h-3.5 w-3.5 text-[#C5A46D]" />
+                <span>恢复界面</span>
+              </>
+            ) : (
+              <>
+                <EyeOff className="h-3.5 w-3.5 text-[#C5A46D]/85" />
+                <span className="hidden sm:inline">隐藏界面</span>
+              </>
+            )}
           </Button>
 
-          {charMenuOpen && (
-            <div className="absolute right-0 top-10 z-50 w-64 space-y-3 rounded-2xl border border-amber-400/35 bg-[#0b101e]/96 p-3.5 shadow-2xl backdrop-blur-xl">
-              <div className="flex items-center justify-between border-b border-white/10 pb-2">
+          {!hideHud && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                sfx.click();
+                setCharMenuOpen((v) => !v);
+              }}
+              className="gap-1.5 border-[#C5A46D]/40 bg-[#121923]/80 text-[#E8DFCA] backdrop-blur-md hover:border-[#C5A46D] hover:bg-[#24352F]/90"
+            >
+              <Heart className="h-3.5 w-3.5 text-[#C5A46D]" />
+              <span>{activeCharDef.name}</span>
+              <span className="rounded bg-[#24352F] px-1.5 py-0.5 text-[10px] text-[#C5A46D]">
+                {relEval.stage.label} {activeCharRt.relation}
+              </span>
+            </Button>
+          )}
+
+          {!hideHud && charMenuOpen && (
+            <div className="absolute right-0 top-10 z-50 w-64 space-y-3 rounded-2xl border border-[#C5A46D]/40 bg-[#121923]/96 p-3.5 shadow-2xl backdrop-blur-xl">
+              <div className="flex items-center justify-between border-b border-[#C5A46D]/20 pb-2">
                 <div>
-                  <p className="font-serif-cn text-sm font-bold text-amber-100">
+                  <p className="font-serif-cn text-sm font-bold text-[#E8DFCA]">
                     {activeCharDef.name}
                   </p>
-                  <p className="text-[11px] text-slate-400">{activeCharDef.title}</p>
+                  <p className="text-[11px] text-[#E8DFCA]/65">{activeCharDef.title}</p>
                 </div>
-                <Badge variant={activeCharRt.daoCompanion ? 'default' : 'secondary'}>
-                  {activeCharRt.daoCompanion ? '结契道侣' : `好感 ${activeCharRt.relation}`}
+                <Badge
+                  variant={activeCharRt.daoCompanion ? 'default' : 'secondary'}
+                  className="border-[#C5A46D]/40 bg-[#24352F] text-[#E8DFCA]"
+                >
+                  {activeCharRt.daoCompanion ? '结契道侣' : `${relEval.stage.label} · ${activeCharRt.relation}`}
                 </Badge>
               </div>
 
@@ -507,9 +556,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                     setCharMenuOpen(false);
                     setGiftOpen(true);
                   }}
-                  className="gap-1 border-rose-400/40 bg-rose-950/40 text-xs text-rose-100"
+                  className="gap-1 border-[#C5A46D]/35 bg-[#24352F]/60 text-xs text-[#E8DFCA] hover:bg-[#24352F]"
                 >
-                  <Gift className="h-3.5 w-3.5" />
+                  <Gift className="h-3.5 w-3.5 text-[#C5A46D]" />
                   赠送礼物
                 </Button>
                 <Button
@@ -520,9 +569,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                     setSelectedChatChar(activeCharId);
                     onOpenChat();
                   }}
-                  className="gap-1 border-sky-400/40 bg-sky-950/40 text-xs text-sky-100"
+                  className="gap-1 border-[#C5A46D]/35 bg-[#24352F]/60 text-xs text-[#E8DFCA] hover:bg-[#24352F]"
                 >
-                  <MessageCircle className="h-3.5 w-3.5" />
+                  <MessageCircle className="h-3.5 w-3.5 text-[#C5A46D]" />
                   当面论道
                 </Button>
                 {activeCharDef.isRomance && (
@@ -533,9 +582,9 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                       setCharMenuOpen(false);
                       dualCultivate(activeCharId);
                     }}
-                    className="col-span-2 gap-1 border-fuchsia-400/45 bg-fuchsia-950/40 text-xs text-fuchsia-100"
+                    className="col-span-2 gap-1 border-[#8F4646]/60 bg-[#8F4646]/25 text-xs text-[#E8DFCA] hover:bg-[#8F4646]/45"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Sparkles className="h-3.5 w-3.5 text-[#C5A46D]" />
                     阴阳双修
                   </Button>
                 )}
@@ -543,7 +592,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
 
               {charOutfits.length > 1 && (
                 <div className="space-y-1">
-                  <p className="text-[11px] text-slate-400">衣橱换装</p>
+                  <p className="text-[11px] text-[#E8DFCA]/60">衣橱换装</p>
                   <div className="flex flex-wrap gap-1">
                     <button
                       type="button"
@@ -552,8 +601,8 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                       }
                       className={`rounded-md px-2 py-0.5 text-[11px] cursor-pointer ${
                         manualChoice === 'auto'
-                          ? 'bg-amber-400 font-bold text-slate-950'
-                          : 'bg-white/10 text-slate-200'
+                          ? 'bg-[#C5A46D] font-bold text-[#121923]'
+                          : 'bg-white/10 text-[#E8DFCA]/80'
                       }`}
                     >
                       随剧情
@@ -567,8 +616,8 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                         }
                         className={`rounded-md px-2 py-0.5 text-[11px] cursor-pointer ${
                           manualChoice === o.id
-                            ? 'bg-amber-400 font-bold text-slate-950'
-                            : 'bg-white/10 text-slate-200'
+                            ? 'bg-[#C5A46D] font-bold text-[#121923]'
+                            : 'bg-white/10 text-[#E8DFCA]/80'
                         }`}
                       >
                         {o.label}
@@ -579,8 +628,8 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
               )}
 
               {scene.residents.length > 1 && (
-                <div className="space-y-1 border-t border-white/10 pt-2">
-                  <p className="text-[11px] text-slate-400">切换此地同门</p>
+                <div className="space-y-1 border-t border-[#C5A46D]/20 pt-2">
+                  <p className="text-[11px] text-[#E8DFCA]/60">切换此地同门</p>
                   <div className="flex flex-wrap gap-1.5">
                     {scene.residents.map((cid) => (
                       <button
@@ -592,8 +641,8 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                         }}
                         className={`rounded-full px-2.5 py-0.5 text-[11px] cursor-pointer ${
                           cid === activeCharId
-                            ? 'bg-amber-400 font-bold text-slate-950'
-                            : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                            ? 'bg-[#C5A46D] font-bold text-[#121923]'
+                            : 'bg-white/10 text-[#E8DFCA]/85 hover:bg-white/20'
                         }`}
                       >
                         {CHARACTER_DEFS[cid].name}
@@ -607,384 +656,433 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         </div>
       </div>
 
-      {/* 舞台全身立绘展示区：让玩家完整看到角色从头到脚的造型建模 */}
-      <div className="pointer-events-none flex flex-1 items-end justify-center pt-2">
+      {/* 视觉小说沉浸舞台：大幅全身立绘 + 柔和落地投影，消除贴图悬浮感 */}
+      <div className="pointer-events-none relative flex flex-1 items-end justify-center pt-1">
         {shouldShowPortrait && (
-          <CharacterPortrait
-            variant="fullbody"
-            character={activeCharDef}
-            mood={displayMood}
-            outfitId={effectiveOutfitId}
-            preferExpression={false}
-            animateMotion={true}
-            showMoodBadge={false}
-            showCaption={false}
-            className="mx-auto h-[34dvh] max-h-[480px] w-full max-w-sm sm:h-[46dvh]"
-          />
+          <div className="relative flex w-full max-w-lg items-end justify-center">
+            <div
+              className="pointer-events-none absolute -bottom-2 h-10 w-64 rounded-full blur-xl"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(10,14,22,0.82) 0%, rgba(10,14,22,0.35) 55%, transparent 100%)',
+              }}
+            />
+            <CharacterPortrait
+              variant="fullbody"
+              character={activeCharDef}
+              mood={displayMood}
+              outfitId={effectiveOutfitId}
+              preferExpression={false}
+              animateMotion={true}
+              showMoodBadge={false}
+              showCaption={false}
+              className={`relative z-10 mx-auto w-full transition-all duration-500 ${
+                hideHud
+                  ? 'h-[72dvh] max-h-[760px] max-w-xl sm:h-[80dvh]'
+                  : 'h-[50dvh] max-h-[600px] max-w-md sm:h-[60dvh] lg:h-[64dvh]'
+              }`}
+            />
+          </div>
         )}
       </div>
 
-      {/* 底部电影级 Galgame 对话与引导操作区 */}
-      <div className="relative z-20 mx-auto w-full max-w-4xl space-y-2.5">
-        <div
-          onClick={() => {
-            if (isPlayingBeats && !isAtIntroChoiceStep) {
-              advanceStoryBeat();
-            }
-          }}
-          className={`rounded-2xl border border-amber-400/45 bg-[#090e1b]/92 p-3 shadow-[0_12px_45px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:p-5 ${
-            isPlayingBeats && !isAtIntroChoiceStep ? 'cursor-pointer hover:border-amber-300' : ''
-          }`}
-        >
-          <div className="flex items-start gap-2.5 sm:gap-4">
-            {shouldShowPortrait && (
-              <CharacterPortrait
-                character={activeCharDef}
-                mood={displayMood}
-                outfitId={effectiveOutfitId}
-                preferExpression={true}
-                animateMotion={false}
-                showMoodBadge={true}
-                showCaption={false}
-                className="h-14 w-14 shrink-0 rounded-2xl border border-amber-300/45 shadow-lg sm:h-20 sm:w-20"
-              />
-            )}
+      {/* 底部古典玄墨对话卷轴与引导操作区（hideHud 开启时完全隐藏） */}
+      {!hideHud && (
+        <div className="relative z-20 mx-auto w-full max-w-4xl space-y-2">
+          <div
+            onClick={() => {
+              if (isPlayingBeats && !isAtIntroChoiceStep) {
+                advanceStoryBeat();
+              }
+            }}
+            className={`relative rounded-2xl border border-[#C5A46D]/45 bg-[#121923]/92 p-3.5 shadow-[0_14px_48px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:p-5 ${
+              isPlayingBeats && !isAtIntroChoiceStep ? 'cursor-pointer hover:border-[#C5A46D]/85' : ''
+            }`}
+          >
+            {/* 古典金线四角装饰 */}
+            <span className="pointer-events-none absolute left-2 top-2 h-2.5 w-2.5 border-l border-t border-[#C5A46D]/55" />
+            <span className="pointer-events-none absolute right-2 top-2 h-2.5 w-2.5 border-r border-t border-[#C5A46D]/55" />
+            <span className="pointer-events-none absolute bottom-2 left-2 h-2.5 w-2.5 border-b border-l border-[#C5A46D]/55" />
+            <span className="pointer-events-none absolute bottom-2 right-2 h-2.5 w-2.5 border-b border-r border-[#C5A46D]/55" />
 
-            <div className="min-w-0 flex-1">
-              <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-amber-400/15 pb-1.5 sm:mb-2 sm:pb-2">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-md border border-amber-300/50 bg-gradient-to-r from-amber-500/25 to-amber-300/10 px-2.5 py-0.5 font-serif-cn text-xs font-bold text-amber-200 sm:px-3 sm:text-sm">
-                    {displaySpeakerName}
-                  </span>
-                  {replayQuestIndex !== null && (
-                    <span className="rounded-full border border-emerald-400/40 bg-emerald-950/60 px-2 py-0.5 text-[10px] text-emerald-200">
-                      重温第 {replayQuestIndex + 1} 幕
+            <div className="flex items-start gap-3 sm:gap-4">
+              {shouldShowPortrait && (
+                <CharacterPortrait
+                  character={activeCharDef}
+                  mood={displayMood}
+                  outfitId={effectiveOutfitId}
+                  preferExpression={true}
+                  animateMotion={false}
+                  showMoodBadge={true}
+                  showCaption={false}
+                  className="h-14 w-14 shrink-0 rounded-xl border border-[#C5A46D]/45 shadow-lg sm:h-16 sm:w-16"
+                />
+              )}
+
+              <div className="min-w-0 flex-1">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#C5A46D]/20 pb-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded border border-[#C5A46D]/55 bg-[#24352F]/90 px-2.5 py-0.5 font-serif-cn text-xs font-bold tracking-wider text-[#E8DFCA] sm:px-3 sm:text-sm">
+                      {displaySpeakerName}
                     </span>
-                  )}
+                    {!isNarrationOrSystem && (
+                      <span className="rounded-full border border-[#C5A46D]/30 bg-[#121923] px-2 py-0.5 text-[11px] text-[#C5A46D]">
+                        {relEval.stage.label} · 好感 {activeCharRt.relation}
+                      </span>
+                    )}
+                    {replayQuestIndex !== null && (
+                      <span className="rounded-full border border-[#C5A46D]/40 bg-[#24352F]/70 px-2 py-0.5 text-[10px] text-[#E8DFCA]">
+                        重温第 {replayQuestIndex + 1} 幕
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {!isPlayingBeats && activeGuide && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          sfx.click();
+                          setGuideOpen((v) => !v);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#C5A46D]/45 bg-[#24352F]/80 px-2.5 py-0.5 text-[11px] font-medium text-[#E8DFCA] transition hover:border-[#C5A46D] cursor-pointer"
+                      >
+                        <Compass className="h-3 w-3 text-[#C5A46D]" />
+                        <span>{activeGuide.badge}</span>
+                        {guideOpen ? (
+                          <ChevronUp className="h-3 w-3 text-[#C5A46D]" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3 text-[#C5A46D]" />
+                        )}
+                      </button>
+                    )}
+
+                    {isPlayingBeats ? (
+                      <span className="text-xs text-[#C5A46D]/85">
+                        剧情 {storyBeatIndex + 1} / {storyBeatQueue.length}
+                      </span>
+                    ) : (
+                      stageDialogue?.deltaSummary && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {stageDialogue.deltaSummary.map((d, i) => (
+                            <span
+                              key={i}
+                              className="rounded-full border border-[#C5A46D]/35 bg-[#24352F]/80 px-2 py-0.5 text-[11px] text-[#E8DFCA]"
+                            >
+                              {d}
+                            </span>
+                          ))}
+                        </div>
+                      )
+                    )}
+                  </div>
                 </div>
 
-                {isPlayingBeats ? (
-                  <span className="text-xs text-amber-300/80">
-                    剧情进度 {storyBeatIndex + 1} / {storyBeatQueue.length}
+                <div className="min-h-[58px] max-h-[145px] overflow-y-auto font-serif-cn text-[15px] leading-7 tracking-wide text-[#E8DFCA] sm:text-[17px] sm:leading-8">
+                  <p className="whitespace-pre-wrap">
+                    {displayContent}
+                    {storyLoading && (
+                      <span className="ml-1 inline-block h-4 w-1.5 animate-pulse bg-[#C5A46D] align-middle" />
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {isPlayingBeats && !isAtIntroChoiceStep && (
+              <div className="mt-3 flex justify-end">
+                <Button
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    advanceStoryBeat();
+                  }}
+                  className="gap-1 border border-[#C5A46D]/70 bg-[#24352F] font-serif-cn font-bold text-[#E8DFCA] hover:bg-[#2f453d]"
+                >
+                  {storyBeatIndex < storyBeatQueue.length - 1 ? '继续剧情' : '确定'}
+                  <ChevronRight className="h-4 w-4 text-[#C5A46D]" />
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* 1) 主线剧情抉择（纯净古典沉浸选项） */}
+          {isAtIntroChoiceStep && choiceQuest ? (
+            <div className="flex flex-col gap-2">
+              {choiceQuest.introChoices.map((opt, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => pickQuestIntroChoice(idx)}
+                  className="group flex items-center gap-3 rounded-xl border border-[#C5A46D]/40 bg-[#121923]/92 px-4 py-2.5 text-left backdrop-blur-md transition-all hover:border-[#C5A46D] hover:bg-[#24352F]/90 hover:shadow-[0_0_18px_rgba(197,164,109,0.25)] cursor-pointer"
+                >
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#C5A46D]/60 bg-[#24352F] font-serif-cn text-xs font-bold text-[#C5A46D] transition-colors group-hover:bg-[#C5A46D] group-hover:text-[#121923]">
+                    {['壹', '贰', '叁'][idx] ?? idx + 1}
                   </span>
-                ) : (
-                  stageDialogue?.deltaSummary && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {stageDialogue.deltaSummary.map((d, i) => (
-                        <span
-                          key={i}
-                          className="rounded-full border border-emerald-400/35 bg-emerald-950/60 px-2 py-0.5 text-[11px] text-emerald-200"
-                        >
-                          {d}
-                        </span>
-                      ))}
+                  <span className="font-serif-cn text-sm leading-relaxed text-[#E8DFCA]">
+                    {opt.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : !isPlayingBeats ? (
+            /* 2) 对话结束后：可折叠问道初引 + 主线进度条 + 古典主线按钮 */
+            <div className="space-y-2">
+              {activeGuide && guideOpen && (
+                <div className="rounded-xl border border-[#C5A46D]/40 bg-[#121923]/95 px-4 py-3 shadow-lg backdrop-blur-md">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded border border-[#C5A46D]/45 bg-[#24352F] px-2 py-0.5 text-[10px] font-bold text-[#C5A46D]">
+                        <Compass className="h-3 w-3" />
+                        {activeGuide.badge}
+                      </span>
+                      <span className="font-serif-cn text-sm font-bold text-[#E8DFCA]">
+                        {activeGuide.title}
+                      </span>
                     </div>
-                  )
-                )}
-              </div>
-
-              <div className="min-h-[56px] max-h-[140px] overflow-y-auto font-serif-cn text-sm leading-7 tracking-wide text-amber-50/95 sm:text-[16px] sm:leading-8">
-                <p className="whitespace-pre-wrap">
-                  {displayContent}
-                  {storyLoading && (
-                    <span className="ml-1 inline-block h-4 w-1.5 animate-pulse bg-amber-300 align-middle" />
-                  )}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {isPlayingBeats && !isAtIntroChoiceStep && (
-            <div className="mt-3 flex justify-end">
-              <Button
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  advanceStoryBeat();
-                }}
-                className="gap-1 bg-gradient-to-r from-amber-500 to-amber-300 font-serif-cn font-bold text-slate-950 hover:from-amber-400 hover:to-amber-200"
-              >
-                {storyBeatIndex < storyBeatQueue.length - 1 ? '继续剧情' : '确定'}
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
-        </div>
-
-        {/* 1) 主线剧情抉择（纯净沉浸式选项，无风格标签） */}
-        {isAtIntroChoiceStep && choiceQuest ? (
-          <div className="flex flex-col gap-2">
-            {choiceQuest.introChoices.map((opt, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => pickQuestIntroChoice(idx)}
-                className="group flex items-center gap-3 rounded-xl border border-amber-400/45 bg-[#10182b]/92 px-4 py-2.5 text-left backdrop-blur-md transition-all hover:border-amber-300 hover:bg-amber-500/20 hover:shadow-[0_0_20px_rgba(251,191,36,0.28)] cursor-pointer"
-              >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-amber-300/60 bg-amber-500/20 font-serif-cn text-xs font-bold text-amber-200 transition-colors group-hover:bg-amber-400 group-hover:text-slate-950">
-                  {['壹', '贰', '叁'][idx] ?? idx + 1}
-                </span>
-                <span className="font-serif-cn text-sm leading-relaxed text-amber-50">
-                  {opt.label}
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : !isPlayingBeats ? (
-          /* 2) 对话结束后：问道初引卡片 + 主线子目标清单 + 智能顺次主线大按钮 */
-          <div className="space-y-2">
-            {activeGuide && (
-              <div className="rounded-xl border border-amber-400/45 bg-gradient-to-r from-[#131b30]/95 via-[#181f36]/95 to-[#12182b]/95 px-3.5 py-2.5 shadow-lg backdrop-blur-md">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                      <Compass className="h-3 w-3" />
-                      {activeGuide.badge}
-                    </span>
-                    <span className="font-serif-cn text-sm font-bold text-amber-100">
-                      {activeGuide.title}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {activeGuide.actionLabel && activeGuide.actionType && (
+                    <div className="flex items-center gap-1.5">
+                      {activeGuide.actionLabel && activeGuide.actionType && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.click();
+                            if (activeGuide.actionType === 'open_map') openWorldMap(null);
+                            else if (activeGuide.actionType === 'open_cultivation') setCultivationPanelOpen(true);
+                            else if (activeGuide.actionType === 'open_pet') setPetPalaceOpen(true);
+                            else if (activeGuide.actionType === 'open_cave') setCaveOpen(true);
+                            else if (activeGuide.actionType === 'open_tournament') setTournamentOpen(true);
+                            else if (activeGuide.actionType === 'open_auction') setAuctionOpen(true);
+                          }}
+                          className="rounded-lg border border-[#C5A46D]/50 bg-[#24352F] px-2.5 py-1 text-[11px] font-bold text-[#E8DFCA] transition hover:border-[#C5A46D] cursor-pointer"
+                        >
+                          {activeGuide.actionLabel}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
                           sfx.click();
-                          if (activeGuide.actionType === 'open_map') openWorldMap(null);
-                          else if (activeGuide.actionType === 'open_cultivation') setCultivationPanelOpen(true);
-                          else if (activeGuide.actionType === 'open_pet') setPetPalaceOpen(true);
-                          else if (activeGuide.actionType === 'open_cave') setCaveOpen(true);
-                          else if (activeGuide.actionType === 'open_tournament') setTournamentOpen(true);
-                          else if (activeGuide.actionType === 'open_auction') setAuctionOpen(true);
+                          setGuideOpen(false);
+                          markGuideSeen(activeGuide.id);
                         }}
-                        className="rounded-lg border border-amber-300/50 bg-amber-400/20 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition hover:bg-amber-400/35 cursor-pointer"
+                        className="rounded-lg border border-[#C5A46D]/25 bg-white/5 px-2.5 py-1 text-[11px] text-[#E8DFCA]/75 transition hover:bg-white/15 hover:text-[#E8DFCA] cursor-pointer"
                       >
-                        {activeGuide.actionLabel}
+                        已悉心领会
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        sfx.click();
-                        markGuideSeen(activeGuide.id);
-                      }}
-                      className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 transition hover:bg-white/15 hover:text-white cursor-pointer"
-                    >
-                      已悉心领会
-                    </button>
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#E8DFCA]/80">{activeGuide.summary}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#C5A46D]">
+                    {activeGuide.steps.map((st, idx) => (
+                      <span key={idx} className="inline-flex items-center gap-1">
+                        <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#24352F] text-[10px] font-bold text-[#C5A46D]">
+                          {idx + 1}
+                        </span>
+                        {st}
+                      </span>
+                    ))}
                   </div>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{activeGuide.summary}</p>
-                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-amber-200/90">
-                  {activeGuide.steps.map((st, idx) => (
-                    <span key={idx} className="inline-flex items-center gap-1">
-                      <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-500/25 text-[10px] font-bold text-amber-200">
-                        {idx + 1}
-                      </span>
-                      {st}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+              )}
 
-            {q.stage === 'active' && subObjectives.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/15 bg-[#0b1120]/85 px-3 py-1.5 backdrop-blur-md">
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300/90">
-                  <ScrollText className="h-3.5 w-3.5" />
-                  本幕进度：
-                </span>
-                {subObjectives.map((obj) => (
-                  <button
-                    key={obj.id}
-                    type="button"
-                    disabled={obj.done}
-                    onClick={() => {
-                      if (!obj.done && obj.onClick) obj.onClick();
-                    }}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] transition ${
-                      obj.done
-                        ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300 line-through opacity-80'
-                        : 'border-amber-400/45 bg-amber-500/15 font-semibold text-amber-100 hover:border-amber-300 hover:bg-amber-500/25 cursor-pointer'
-                    }`}
-                  >
-                    <span>{obj.done ? '✓' : '○'}</span>
-                    <span>{obj.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button
-                size="lg"
-                onClick={handlePrimaryQuestCta}
-                className={`flex-1 gap-2 font-serif-cn text-base font-bold shadow-xl ${
-                  q.stage === 'turnin'
-                    ? 'animate-pulse bg-gradient-to-r from-emerald-400 to-amber-300 text-slate-950 shadow-[0_0_28px_rgba(52,211,153,0.5)]'
-                    : 'bg-gradient-to-r from-amber-500 to-amber-300 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.4)] hover:from-amber-400 hover:to-amber-200'
-                }`}
-              >
-                {q.stage === 'turnin' ? (
-                  <CheckCircle2 className="h-5 w-5" />
-                ) : (
-                  <Sparkles className="h-5 w-5" />
-                )}
-                <span>{primaryCtaText}</span>
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={() => {
-                  sfx.click();
-                  setFreeActionsOpen((v) => !v);
-                }}
-                className="gap-1.5 border-amber-400/35 bg-black/65 text-amber-100 backdrop-blur-md hover:bg-amber-500/15"
-              >
-                <span>本场景玩法</span>
-                {freeActionsOpen ? (
-                  <ChevronDown className="h-4 w-4" />
-                ) : (
-                  <ChevronUp className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-
-            {freeActionsOpen && (
-              <div className="space-y-2 rounded-2xl border border-amber-400/25 bg-[#0b101e]/92 p-3 backdrop-blur-xl">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                  {(activeSceneId === 'battle_arena' || activeSceneId === 'bailian_sword_stage') && (
+              {q.stage === 'active' && subObjectives.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#C5A46D]/25 bg-[#121923]/88 px-3 py-1.5 backdrop-blur-md">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C5A46D]">
+                    <ScrollText className="h-3.5 w-3.5" />
+                    本幕进度：
+                  </span>
+                  {subObjectives.map((obj) => (
                     <button
+                      key={obj.id}
                       type="button"
+                      disabled={obj.done}
                       onClick={() => {
-                        sfx.click();
-                        setTournamentOpen(true);
+                        if (!obj.done && obj.onClick) obj.onClick();
                       }}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/45 bg-amber-500/15 px-3 py-2 text-left transition hover:border-amber-300 hover:bg-amber-500/25 cursor-pointer"
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] transition ${
+                        obj.done
+                          ? 'border-[#24352F] bg-[#24352F]/60 text-[#E8DFCA]/55 line-through'
+                          : 'border-[#C5A46D]/45 bg-[#24352F]/75 font-semibold text-[#E8DFCA] hover:border-[#C5A46D] cursor-pointer'
+                      }`}
                     >
-                      <div>
-                        <p className="flex items-center gap-1 font-serif-cn text-xs font-bold text-amber-200">
-                          <Trophy className="h-3.5 w-3.5" />
-                          九霄天骄大比
-                        </p>
-                        <p className="mt-0.5 text-[10px] text-slate-300">三轮晋级赛 + 赛前押注</p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] text-amber-200">
-                        大比
-                      </span>
-                    </button>
-                  )}
-                  {(activeSceneId === 'mirage_treasure_hall' || activeSceneId === 'mirage_market') && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        sfx.click();
-                        setAuctionOpen(true);
-                      }}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-rose-400/45 bg-rose-500/15 px-3 py-2 text-left transition hover:border-rose-300 hover:bg-rose-500/25 cursor-pointer"
-                    >
-                      <div>
-                        <p className="flex items-center gap-1 font-serif-cn text-xs font-bold text-rose-200">
-                          <Gavel className="h-3.5 w-3.5" />
-                          珍宝阁拍卖行
-                        </p>
-                        <p className="mt-0.5 text-[10px] text-slate-300">竞拍极品奇珍与核心</p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-rose-400/20 px-1.5 py-0.5 text-[10px] text-rose-200">
-                        拍卖
-                      </span>
-                    </button>
-                  )}
-                  {scene.actions.map((act) => (
-                    <button
-                      key={act.id}
-                      type="button"
-                      onClick={() => handleActionClick(act.id)}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-left transition hover:border-amber-300 hover:bg-amber-500/15 cursor-pointer"
-                    >
-                      <div>
-                        <p className="font-serif-cn text-xs font-bold text-amber-100">
-                          {act.label}
-                        </p>
-                        <p className="mt-0.5 text-[10px] text-slate-400">{act.desc}</p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-sky-950/70 px-1.5 py-0.5 text-[10px] text-sky-200">
-                        {act.apCost > 0 ? (
-                          <span className="flex items-center gap-0.5">
-                            <Zap className="h-2.5 w-2.5" />-{act.apCost}
-                          </span>
-                        ) : (
-                          '免费'
-                        )}
-                      </span>
-                    </button>
-                  ))}
-                  {STORY_PUZZLES.filter(
-                    (p) => p.sceneId === activeSceneId && !(save.solvedPuzzleIds ?? []).includes(p.id),
-                  ).map((puzzle) => (
-                    <button
-                      key={puzzle.id}
-                      type="button"
-                      onClick={() => {
-                        sfx.click();
-                        setActivePuzzleId(puzzle.id);
-                      }}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-indigo-400/45 bg-indigo-500/15 px-3 py-2 text-left transition hover:border-indigo-300 hover:bg-indigo-500/25 cursor-pointer"
-                    >
-                      <div>
-                        <p className="font-serif-cn text-xs font-bold text-indigo-200">
-                          古阵解密 · {puzzle.title}
-                        </p>
-                        <p className="mt-0.5 text-[10px] text-slate-300">推演机关，破阵得机缘</p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-indigo-400/20 px-1.5 py-0.5 text-[10px] text-indigo-200">
-                        解密
-                      </span>
+                      <span>{obj.done ? '✓' : '○'}</span>
+                      <span>{obj.label}</span>
                     </button>
                   ))}
                 </div>
+              )}
 
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const t = aiInput.trim();
-                    if (!t || storyLoading) return;
-                    setAiInput('');
-                    submitStoryAction(t);
-                  }}
-                  className="flex items-center gap-2"
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  size="lg"
+                  onClick={handlePrimaryQuestCta}
+                  className={`flex-1 gap-2 border font-serif-cn text-base font-bold shadow-xl transition-all ${
+                    q.stage === 'turnin'
+                      ? 'border-[#C5A46D] bg-gradient-to-r from-[#8F4646] to-[#a95848] text-[#E8DFCA] shadow-[0_0_24px_rgba(143,70,70,0.45)] hover:brightness-110'
+                      : 'border-[#C5A46D]/80 bg-gradient-to-r from-[#24352F] via-[#2c423a] to-[#24352F] text-[#E8DFCA] shadow-[0_0_20px_rgba(197,164,109,0.22)] hover:border-[#C5A46D] hover:brightness-110'
+                  }`}
                 >
-                  <Input
-                    value={aiInput}
-                    onChange={(e) => setAiInput(e.target.value)}
-                    placeholder="自由输入你的仙途对白与行动..."
-                    disabled={storyLoading}
-                    className="h-8 border-white/15 bg-black/55 text-xs text-amber-50 placeholder:text-slate-400"
-                  />
-                  {storyLoading ? (
-                    <Button type="button" size="sm" variant="destructive" onClick={abortStory}>
-                      <Square className="h-3.5 w-3.5" />
-                    </Button>
+                  {q.stage === 'turnin' ? (
+                    <CheckCircle2 className="h-5 w-5 text-[#C5A46D]" />
                   ) : (
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={!aiInput.trim()}
-                      className="gap-1 bg-amber-400 text-slate-950 hover:bg-amber-300"
-                    >
-                      <Send className="h-3 w-3" />
-                      发送
-                    </Button>
+                    <Sparkles className="h-5 w-5 text-[#C5A46D]" />
                   )}
-                </form>
+                  <span>{primaryCtaText}</span>
+                  <ArrowRight className="h-4 w-4 text-[#C5A46D]" />
+                </Button>
+
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => {
+                    sfx.click();
+                    setFreeActionsOpen((v) => !v);
+                  }}
+                  className="gap-1.5 border-[#C5A46D]/40 bg-[#121923]/88 text-[#E8DFCA] backdrop-blur-md hover:border-[#C5A46D] hover:bg-[#24352F]/80"
+                >
+                  <span>本场景玩法</span>
+                  {freeActionsOpen ? (
+                    <ChevronDown className="h-4 w-4 text-[#C5A46D]" />
+                  ) : (
+                    <ChevronUp className="h-4 w-4 text-[#C5A46D]" />
+                  )}
+                </Button>
               </div>
-            )}
-          </div>
-        ) : null}
-      </div>
+
+              {freeActionsOpen && (
+                <div className="space-y-2 rounded-2xl border border-[#C5A46D]/30 bg-[#121923]/94 p-3 backdrop-blur-xl">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    {(activeSceneId === 'battle_arena' || activeSceneId === 'bailian_sword_stage') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.click();
+                          setTournamentOpen(true);
+                        }}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#C5A46D]/45 bg-[#24352F]/70 px-3 py-2 text-left transition hover:border-[#C5A46D] cursor-pointer"
+                      >
+                        <div>
+                          <p className="flex items-center gap-1 font-serif-cn text-xs font-bold text-[#E8DFCA]">
+                            <Trophy className="h-3.5 w-3.5 text-[#C5A46D]" />
+                            九霄天骄大比
+                          </p>
+                          <p className="mt-0.5 text-[10px] text-[#E8DFCA]/65">三轮晋级赛 + 赛前押注</p>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-[#C5A46D]/35 bg-[#121923] px-1.5 py-0.5 text-[10px] text-[#C5A46D]">
+                          大比
+                        </span>
+                      </button>
+                    )}
+                    {(activeSceneId === 'mirage_treasure_hall' || activeSceneId === 'mirage_market') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.click();
+                          setAuctionOpen(true);
+                        }}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#8F4646]/55 bg-[#8F4646]/25 px-3 py-2 text-left transition hover:border-[#C5A46D] cursor-pointer"
+                      >
+                        <div>
+                          <p className="flex items-center gap-1 font-serif-cn text-xs font-bold text-[#E8DFCA]">
+                            <Gavel className="h-3.5 w-3.5 text-[#C5A46D]" />
+                            珍宝阁拍卖行
+                          </p>
+                          <p className="mt-0.5 text-[10px] text-[#E8DFCA]/65">竞拍极品奇珍与核心</p>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-[#C5A46D]/35 bg-[#121923] px-1.5 py-0.5 text-[10px] text-[#C5A46D]">
+                          拍卖
+                        </span>
+                      </button>
+                    )}
+                    {scene.actions.map((act) => (
+                      <button
+                        key={act.id}
+                        type="button"
+                        onClick={() => handleActionClick(act.id)}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#C5A46D]/25 bg-white/[0.04] px-3 py-2 text-left transition hover:border-[#C5A46D]/80 hover:bg-[#24352F]/70 cursor-pointer"
+                      >
+                        <div>
+                          <p className="font-serif-cn text-xs font-bold text-[#E8DFCA]">
+                            {act.label}
+                          </p>
+                          <p className="mt-0.5 text-[10px] text-[#E8DFCA]/60">{act.desc}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-[#C5A46D]/25 bg-[#121923] px-1.5 py-0.5 text-[10px] text-[#C5A46D]">
+                          {act.apCost > 0 ? (
+                            <span className="flex items-center gap-0.5">
+                              <Zap className="h-2.5 w-2.5" />-{act.apCost}
+                            </span>
+                          ) : (
+                            '免费'
+                          )}
+                        </span>
+                      </button>
+                    ))}
+                    {STORY_PUZZLES.filter(
+                      (p) => p.sceneId === activeSceneId && !(save.solvedPuzzleIds ?? []).includes(p.id),
+                    ).map((puzzle) => (
+                      <button
+                        key={puzzle.id}
+                        type="button"
+                        onClick={() => {
+                          sfx.click();
+                          setActivePuzzleId(puzzle.id);
+                        }}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#C5A46D]/45 bg-[#24352F]/60 px-3 py-2 text-left transition hover:border-[#C5A46D] cursor-pointer"
+                      >
+                        <div>
+                          <p className="font-serif-cn text-xs font-bold text-[#E8DFCA]">
+                            古阵解密 · {puzzle.title}
+                          </p>
+                          <p className="mt-0.5 text-[10px] text-[#E8DFCA]/65">推演机关，破阵得机缘</p>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-[#C5A46D]/35 bg-[#121923] px-1.5 py-0.5 text-[10px] text-[#C5A46D]">
+                          解密
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const t = aiInput.trim();
+                      if (!t || storyLoading) return;
+                      setAiInput('');
+                      submitStoryAction(t);
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <Input
+                      value={aiInput}
+                      onChange={(e) => setAiInput(e.target.value)}
+                      placeholder="自由输入你的仙途对白与行动..."
+                      disabled={storyLoading}
+                      className="h-8 border-[#C5A46D]/25 bg-black/45 text-xs text-[#E8DFCA] placeholder:text-[#E8DFCA]/45"
+                    />
+                    {storyLoading ? (
+                      <Button type="button" size="sm" variant="destructive" onClick={abortStory}>
+                        <Square className="h-3.5 w-3.5" />
+                      </Button>
+                    ) : (
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={!aiInput.trim()}
+                        className="gap-1 bg-[#C5A46D] text-[#121923] hover:bg-[#d4b680]"
+                      >
+                        <Send className="h-3 w-3" />
+                        发送
+                      </Button>
+                    )}
+                  </form>
+                </div>
+              )}
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {/* 5 大《不问凡尘》式高互动小玩法弹窗 */}
       <AlchemyMiniGameModal

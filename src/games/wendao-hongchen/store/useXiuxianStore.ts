@@ -1382,10 +1382,10 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         mood: rt?.mood ?? 'neutral',
         content:
           step && q.stage === 'active' && step.targetScene === sceneId
-            ? `御剑抵达【${region.name} · ${scene.name}】！点击下方发光按钮即可执行：${step.objectiveSummary}。`
+            ? `“你来了。${scene.name}此刻风静灵聚，眼前之事正待你亲手决断。”`
             : step && q.stage === 'turnin' && step.turnInScene === sceneId
-              ? `已抵达【${region.name} · ${scene.name}】，点击下方绿色按钮交付主线任务吧！`
-              : `你来到【${region.name} · ${scene.name}】，${charDef.name}正立于前方。`,
+              ? `“事情既已办妥，快上前细说经过吧。”`
+              : `“今日山风正好，${charDef.name}正于${scene.name}候你叙话。”`,
       },
     });
     get().saveToSlot('autosave');
