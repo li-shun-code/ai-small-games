@@ -141,6 +141,7 @@ export class CyberFPSEngine {
   private sparks: SparkParticle[] = [];
   private pickups: PickupItem[] = [];
   private showcaseGroup = new THREE.Group();
+  private envMixers: THREE.AnimationMixer[] = [];
   private nextEnemyId = 1;
 
   // 第一人称武器模型
@@ -379,6 +380,57 @@ export class CyberFPSEngine {
         height: h,
       });
     }
+
+    this.loadMapEnvironmentModels();
+  }
+
+  /**
+   * 异步挂载免费 3D 地图建筑与科幻反应堆核心（LittlestTokyo.glb / collision-world.glb / PrimaryIonDrive.glb）
+   */
+  private loadMapEnvironmentModels(): void {
+    loadCachedGLTF('./assets/models/LittlestTokyo.glb').then((gltf) => {
+      if (!gltf || this.disposed) return;
+      const placements: [number, number, number][] = [
+        [-48, -10, Math.PI / 2],
+        [48, -10, -Math.PI / 2],
+        [0, -52, 0],
+      ];
+      for (const [x, z, rotY] of placements) {
+        const city = cloneNormalizedModel(gltf, { targetHeight: 34, rotateY: rotY });
+        city.position.set(x, 0, z);
+        this.scene.add(city);
+        if (gltf.animations && gltf.animations.length > 0) {
+          const mixer = new THREE.AnimationMixer(city);
+          mixer.clipAction(gltf.animations[0]).play();
+          this.envMixers.push(mixer);
+        }
+      }
+    });
+
+    loadCachedGLTF('./assets/models/collision-world.glb').then((gltf) => {
+      if (!gltf || this.disposed) return;
+      const wings: [number, number, number][] = [
+        [-42, 26, Math.PI / 4],
+        [42, 26, -Math.PI / 4],
+      ];
+      for (const [x, z, rotY] of wings) {
+        const citadel = cloneNormalizedModel(gltf, { targetHeight: 18, rotateY: rotY });
+        citadel.position.set(x, 0, z);
+        this.scene.add(citadel);
+      }
+    });
+
+    loadCachedGLTF('./assets/models/PrimaryIonDrive.glb').then((gltf) => {
+      if (!gltf || this.disposed) return;
+      const core = cloneNormalizedModel(gltf, { targetHeight: 3.6, rotateY: 0 });
+      core.position.set(0, 3.7, 0);
+      this.scene.add(core);
+      if (gltf.animations && gltf.animations.length > 0) {
+        const mixer = new THREE.AnimationMixer(core);
+        mixer.clipAction(gltf.animations[0]).play();
+        this.envMixers.push(mixer);
+      }
+    });
   }
 
   private buildWeaponViewmodel(): void {
@@ -1109,6 +1161,7 @@ export class CyberFPSEngine {
       this.weaponRig.visible = false;
     }
 
+    for (const m of this.envMixers) m.update(dt);
     this.renderer.render(this.scene, this.camera);
 
     this.hudThrottle += dt;

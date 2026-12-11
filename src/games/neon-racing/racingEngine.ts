@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cloneNormalizedModel, loadCachedGLTF } from '@/core/gltfLoader';
 import { RacingAudio } from './audio';
 import {
   buildVehicleMesh,
@@ -154,6 +155,7 @@ export class NeonRacingEngine {
   private rivals: RivalCar[] = [];
   private boostPads: BoostPad[] = [];
   private sparks: SparkParticle[] = [];
+  private envMixers: THREE.AnimationMixer[] = [];
   private sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
 
   private phase: RacingHudState['phase'] = 'ready';
@@ -399,6 +401,57 @@ export class NeonRacingEngine {
       this.scene.add(mesh);
       this.boostPads.push({ s, laneX, mesh, cooldown: 0 });
     }
+
+    this.loadMapSceneryModels();
+  }
+
+  /**
+   * 异步挂载免费 3D 地图地标与科幻反应堆模型（LittlestTokyo.glb / PrimaryIonDrive.glb）
+   */
+  private loadMapSceneryModels(): void {
+    loadCachedGLTF('./assets/models/LittlestTokyo.glb').then((gltf) => {
+      if (!gltf || this.disposed) return;
+      const attachAnimated = (model: THREE.Group) => {
+        if (gltf.animations && gltf.animations.length > 0) {
+          const mixer = new THREE.AnimationMixer(model);
+          mixer.clipAction(gltf.animations[0]).play();
+          this.envMixers.push(mixer);
+        }
+      };
+
+      // 赛道正中央巨型赛博东京地标
+      const centerCity = cloneNormalizedModel(gltf, { targetHeight: 115, rotateY: 0 });
+      centerCity.position.set(0, -12, 0);
+      this.scene.add(centerCity);
+      attachAnimated(centerCity);
+
+      // 赛道外侧 4 处标志性日式霓虹街区
+      const landmarks = [220, 620, 1020, 1420];
+      for (const s of landmarks) {
+        const f = sampleTrackFrame(s);
+        const city = cloneNormalizedModel(gltf, { targetHeight: 52, rotateY: (s / 400) * Math.PI });
+        const pos = f.pos.clone().addScaledVector(f.right, ROAD_HALF_WIDTH + 38);
+        city.position.set(pos.x, pos.y - 6, pos.z);
+        this.scene.add(city);
+        attachAnimated(city);
+      }
+    });
+
+    loadCachedGLTF('./assets/models/PrimaryIonDrive.glb').then((gltf) => {
+      if (!gltf || this.disposed) return;
+      for (const s of [0, TRACK_LENGTH / 2]) {
+        const f = sampleTrackFrame(s);
+        const core = cloneNormalizedModel(gltf, { targetHeight: 11, rotateY: 0 });
+        core.position.set(f.pos.x, f.pos.y + 16, f.pos.z);
+        core.lookAt(f.pos.x + f.tangent.x, f.pos.y + 16, f.pos.z + f.tangent.z);
+        this.scene.add(core);
+        if (gltf.animations && gltf.animations.length > 0) {
+          const mixer = new THREE.AnimationMixer(core);
+          mixer.clipAction(gltf.animations[0]).play();
+          this.envMixers.push(mixer);
+        }
+      }
+    });
   }
 
   private rebuildPlayerMesh(): void {
@@ -629,6 +682,7 @@ export class NeonRacingEngine {
       this.camera.lookAt(f.pos.x, f.pos.y + 0.9, f.pos.z);
     }
 
+    for (const m of this.envMixers) m.update(dt);
     this.updateSparks(dt);
     this.renderer.render(this.scene, this.camera);
 
