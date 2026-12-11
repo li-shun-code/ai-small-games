@@ -11,3 +11,8 @@ dist/
 .env.local
 .vscode/
 .idea/
+
+# Raw high-res source images (only compressed .webp assets are committed)
+public/assets/games/wendao-hongchen/*.png
+public/assets/games/wendao-hongchen/*.jpg
+public/assets/games/wendao-hongchen/*.jpeg
