@@ -563,6 +563,12 @@ export interface MainQuestStepDef {
   highlightAction?: SceneActionDef['id'];
   targetEncounterId?: string;
   puzzleId?: string;
+  completionRules?: Array<
+    | { type: 'flag'; key: string }
+    | { type: 'minRealm'; realmIndex: number }
+    | { type: 'minRealmOrStage'; realmIndex: number; realmStage: number }
+    | { type: 'minRelationAny'; value: number }
+  >;
   checkCompleted: (save: XiuxianSaveState) => boolean;
 
   turnInScene: SceneId;

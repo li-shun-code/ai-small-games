@@ -17,6 +17,7 @@ import {
   ELEMENT_DEFS,
   EQUIPMENT_DEFS,
   MASTER_DEFS,
+  PILL_RECIPES,
   QUALITY_LABELS,
   SPIRIT_ROOT_TIERS,
   TECHNIQUE_DEFS,
@@ -448,57 +449,107 @@ export function CultivationSystemModal() {
           )}
 
           {tab === 'cauldron' && (
-            <div className="grid gap-3 sm:grid-cols-3">
-              {(['bronze_cracked', 'crimson_xuan', 'taisu_ancient'] as CauldronId[]).map((cid) => {
-                const c = CAULDRON_DEFS[cid];
-                const isActive = (player.cauldronId ?? 'bronze_cracked') === cid;
-                const q = QUALITY_LABELS[c.quality];
-                return (
-                  <div
-                    key={cid}
-                    className={`flex flex-col justify-between rounded-xl border p-4 ${
-                      isActive
-                        ? 'border-amber-300 bg-amber-500/15'
-                        : 'border-white/10 bg-black/35'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-serif-cn text-base font-bold text-amber-100">
-                          {c.name}
-                        </span>
-                        <span
-                          className="rounded border px-1.5 py-0.5 text-[10px]"
-                          style={{ borderColor: `${q.color}66`, color: q.color }}
-                        >
-                          {q.label}
-                        </span>
+            <div className="space-y-5">
+              <div className="grid gap-3 sm:grid-cols-3">
+                {(['bronze_cracked', 'crimson_xuan', 'taisu_ancient'] as CauldronId[]).map((cid) => {
+                  const c = CAULDRON_DEFS[cid];
+                  const isActive = (player.cauldronId ?? 'bronze_cracked') === cid;
+                  const q = QUALITY_LABELS[c.quality];
+                  return (
+                    <div
+                      key={cid}
+                      className={`flex flex-col justify-between rounded-xl border p-4 ${
+                        isActive
+                          ? 'border-amber-300 bg-amber-500/15'
+                          : 'border-white/10 bg-black/35'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="font-serif-cn text-base font-bold text-amber-100">
+                            {c.name}
+                          </span>
+                          <span
+                            className="rounded border px-1.5 py-0.5 text-[10px]"
+                            style={{ borderColor: `${q.color}66`, color: q.color }}
+                          >
+                            {q.label}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-slate-300">{c.desc}</p>
+                        <p className="mt-2 text-[11px] text-emerald-300">
+                          成丹率 +{c.successBonus}% · 极品丹纹率 +{c.extremeRateBonus}%
+                        </p>
                       </div>
-                      <p className="mt-2 text-xs leading-relaxed text-slate-300">{c.desc}</p>
-                      <p className="mt-2 text-[11px] text-emerald-300">
-                        成丹率 +{c.successBonus}% · 极品丹纹率 +{c.extremeRateBonus}%
-                      </p>
+                      <div className="mt-4">
+                        {isActive ? (
+                          <span className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-emerald-500/20 py-1.5 text-xs font-bold text-emerald-300">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            当前启用的丹炉
+                          </span>
+                        ) : (
+                          <Button
+                            size="sm"
+                            disabled={player.spiritStones < c.price}
+                            onClick={() => upgradeCauldron(cid)}
+                            className="w-full bg-amber-400 text-slate-950 font-bold hover:bg-amber-300"
+                          >
+                            {c.price === 0 ? '切换回此炉' : `购置启用 (${c.price} 灵石)`}
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <div className="mt-4">
-                      {isActive ? (
-                        <span className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-emerald-500/20 py-1.5 text-xs font-bold text-emerald-300">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          当前启用的丹炉
-                        </span>
-                      ) : (
-                        <Button
-                          size="sm"
-                          disabled={player.spiritStones < c.price}
-                          onClick={() => upgradeCauldron(cid)}
-                          className="w-full bg-amber-400 text-slate-950 font-bold hover:bg-amber-300"
-                        >
-                          {c.price === 0 ? '切换回此炉' : `购置启用 (${c.price} 灵石)`}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              <div className="rounded-xl border border-amber-400/25 bg-black/30 p-3.5">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <h3 className="flex items-center gap-1.5 font-serif-cn text-sm font-bold text-amber-200">
+                    <BookOpen className="h-4 w-4 text-amber-300" />
+                    已收录丹方典籍（{(player.unlockedRecipeIds ?? []).length} / {PILL_RECIPES.length}）
+                  </h3>
+                  <span className="text-[11px] text-slate-400">须先习得丹方，方可在百草悬圃开炉炼丹</span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {PILL_RECIPES.map((r) => {
+                    const learned = (player.unlockedRecipeIds ?? []).includes(r.id);
+                    const q = QUALITY_LABELS[r.quality];
+                    return (
+                      <div
+                        key={r.id}
+                        className={`rounded-lg border p-2.5 ${
+                          learned
+                            ? 'border-emerald-400/35 bg-emerald-950/20'
+                            : 'border-white/10 bg-white/[0.02] opacity-80'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-serif-cn text-xs font-bold text-amber-100">
+                            {r.name}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                              learned
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-white/10 text-slate-400'
+                            }`}
+                          >
+                            {learned ? '已习得' : '未习得'}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-300">
+                          <span style={{ color: q.color }}>[{q.label}]</span> 耗星露草×{r.herbCost}
+                          {r.stoneCost > 0 ? ` · 灵石×${r.stoneCost}` : ''} · 修为+{r.cultivationReward}
+                        </p>
+                        <p className="mt-1 text-[10px] leading-relaxed text-amber-200/80">
+                          {learned ? r.desc : `获取途径：${r.unlockHint}`}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
         </div>

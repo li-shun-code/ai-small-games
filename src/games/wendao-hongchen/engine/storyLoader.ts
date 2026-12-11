@@ -115,6 +115,7 @@ export function loadMainQuestStepsFromJson(): MainQuestStepDef[] {
     highlightAction: step.highlightAction,
     targetEncounterId: step.targetEncounterId,
     puzzleId: step.puzzleId,
+    completionRules: step.completionRules.allOf,
     checkCompleted: (save: XiuxianSaveState) =>
       step.completionRules.allOf.every((rule) => evaluateRule(save, rule)),
     turnInScene: step.turnInScene,
@@ -146,3 +147,86 @@ export const FACE_TO_FACE_SCRIPTS: Partial<
     faceToFaceScripts: Partial<Record<CharacterId, Array<{ prompt: string; reply: string; mood: MoodType }>>>;
   }
 ).faceToFaceScripts;
+
+export interface StoryValidationContext {
+  validSceneIds: Set<string>;
+  validCharacterIds: Set<string>;
+  validItemIds: Set<string>;
+  validEncounterIds: Set<string>;
+  validActionIds: Set<string>;
+}
+
+/** 运行时与构建期剧情 JSON 强校验：防止写错角色/场景/解谜/道具/战斗 ID 导致主线卡死 */
+export function validateStoryData(ctx: StoryValidationContext): string[] {
+  const errors: string[] = [];
+  const rawSteps = (mainQuestsJson as unknown as { steps?: RawMainQuestStep[] }).steps;
+  if (!Array.isArray(rawSteps) || rawSteps.length === 0) {
+    return ['main-quests.json 缺少有效的 steps 数组'];
+  }
+
+  const puzzleIds = new Set<string>();
+  for (const p of STORY_PUZZLES) {
+    if (!p.id || !p.title || !p.flagOnSolved) {
+      errors.push(`解谜缺少必填字段: ${JSON.stringify(p.id)}`);
+      continue;
+    }
+    if (puzzleIds.has(p.id)) errors.push(`解谜 ID 重复: ${p.id}`);
+    puzzleIds.add(p.id);
+    if (!ctx.validSceneIds.has(p.sceneId)) {
+      errors.push(`解谜 ${p.id} 引用了不存在的场景 ID: ${p.sceneId}`);
+    }
+    if (!Array.isArray(p.options) || p.options.length < 2) {
+      errors.push(`解谜 ${p.id} 选项少于 2 个`);
+    } else if (!p.options.some((o) => o.id === p.correctOptionId)) {
+      errors.push(`解谜 ${p.id} 的正确答案 ${p.correctOptionId} 不在选项列表中`);
+    }
+  }
+
+  rawSteps.forEach((step, idx) => {
+    if (step.index !== idx) {
+      errors.push(`主线第 ${idx} 项 index=${step.index} 不连续`);
+    }
+    for (const [label, sid] of [
+      ['introScene', step.introScene],
+      ['targetScene', step.targetScene],
+      ['turnInScene', step.turnInScene],
+    ] as const) {
+      if (!ctx.validSceneIds.has(sid)) {
+        errors.push(`主线第 ${idx} 幕 ${label} 引用非法场景 ID: ${sid}`);
+      }
+    }
+    if (step.puzzleId && !puzzleIds.has(step.puzzleId)) {
+      errors.push(`主线第 ${idx} 幕引用了不存在的解谜 ID: ${step.puzzleId}`);
+    }
+    if (step.targetEncounterId && !ctx.validEncounterIds.has(step.targetEncounterId)) {
+      errors.push(`主线第 ${idx} 幕引用了不存在的战斗 ID: ${step.targetEncounterId}`);
+    }
+    if (step.highlightAction && !ctx.validActionIds.has(step.highlightAction)) {
+      errors.push(`主线第 ${idx} 幕引用了非法行动 ID: ${step.highlightAction}`);
+    }
+    if (step.rewards?.itemId && !ctx.validItemIds.has(step.rewards.itemId)) {
+      errors.push(`主线第 ${idx} 幕奖励道具 ID 不存在: ${step.rewards.itemId}`);
+    }
+    if (!Array.isArray(step.introChoices) || step.introChoices.length !== 3) {
+      errors.push(`主线第 ${idx} 幕 introChoices 必须恰好包含 3 个选项`);
+    }
+    if (!step.completionRules?.allOf?.length) {
+      errors.push(`主线第 ${idx} 幕缺少 completionRules.allOf 达成条件`);
+    }
+    const allBeats = [
+      ...(step.introBeats ?? []),
+      ...(step.turnInBeats ?? []),
+      ...(step.introChoices ?? []).flatMap((c) => c.replyBeats ?? []),
+    ];
+    for (const beat of allBeats) {
+      if (!ctx.validCharacterIds.has(beat.speakerId)) {
+        errors.push(`主线第 ${idx} 幕对白引用了不存在的角色 ID: ${beat.speakerId}`);
+      }
+      if (!beat.text || !beat.text.trim()) {
+        errors.push(`主线第 ${idx} 幕存在空白对白`);
+      }
+    }
+  });
+
+  return errors;
+}

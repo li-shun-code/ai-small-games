@@ -77,10 +77,48 @@ export function isLLMConfigured(profile?: LLMProfile): boolean {
 }
 
 const SAVE_MIRROR_KEY = 'ai_games:save_slots_mirror:v1';
+const SAVE_TOMBSTONE_KEY = 'ai_games:save_tombstones:v1';
+export const SAVE_SCHEMA_VERSION = 2;
 
-// IndexedDB 多槽位存档仓库 + localStorage 同步镜像双保险，防止移动端/刷新丢档
+export interface SaveWriteResult {
+  ok: boolean;
+  mirrorSaved: boolean;
+  idbSaved: boolean;
+  error?: string;
+}
+
+// IndexedDB 多槽位存档仓库 + localStorage 同步镜像 + 删除墓碑三保险，防止丢档或已删存档复活
 function hasLocalStorage(): boolean {
   return typeof localStorage !== 'undefined';
+}
+
+function readTombstones(): Record<string, number> {
+  if (!hasLocalStorage()) return {};
+  try {
+    const raw = localStorage.getItem(SAVE_TOMBSTONE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, number>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeTombstones(map: Record<string, number>): void {
+  if (!hasLocalStorage()) return;
+  try {
+    const entries = Object.entries(map)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 200);
+    localStorage.setItem(SAVE_TOMBSTONE_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // 忽略配额异常
+  }
+}
+
+function isTombstoned(id: string, updatedAt: number, tombstones: Record<string, number>): boolean {
+  const deletedAt = tombstones[id];
+  return typeof deletedAt === 'number' && updatedAt <= deletedAt;
 }
 
 function readMirrorMap(): Record<string, SaveSlotRecord<unknown>> {
@@ -95,21 +133,22 @@ function readMirrorMap(): Record<string, SaveSlotRecord<unknown>> {
   }
 }
 
-function writeMirrorMap(map: Record<string, SaveSlotRecord<unknown>>): void {
-  if (!hasLocalStorage()) return;
+function writeMirrorMap(map: Record<string, SaveSlotRecord<unknown>>): boolean {
+  if (!hasLocalStorage()) return false;
   try {
     localStorage.setItem(SAVE_MIRROR_KEY, JSON.stringify(map));
+    return true;
   } catch {
-    // 空间不足时仅保留最近 12 条存档并重试，优先保住最新进度与多版本快照
     try {
       const sorted = Object.values(map)
         .sort((a, b) => b.updatedAt - a.updatedAt)
-        .slice(0, 12);
+        .slice(0, 4);
       const compact: Record<string, SaveSlotRecord<unknown>> = {};
       for (const item of sorted) compact[item.id] = item;
       localStorage.setItem(SAVE_MIRROR_KEY, JSON.stringify(compact));
+      return true;
     } catch {
-      // 忽略配额异常，交由 IndexedDB 兜底
+      return false;
     }
   }
 }
@@ -141,43 +180,65 @@ export interface SaveSlotRecord<T = unknown> {
   title: string;
   summary: string;
   updatedAt: number;
+  schemaVersion?: number;
   data: T;
 }
 
 /** 同步写入 localStorage 镜像，用于页面关闭/切换后台瞬间防丢档 */
-export function putSaveSlotSync<T>(record: SaveSlotRecord<T>): void {
+export function putSaveSlotSync<T>(record: SaveSlotRecord<T>): boolean {
+  const stamped: SaveSlotRecord<T> = {
+    ...record,
+    schemaVersion: record.schemaVersion ?? SAVE_SCHEMA_VERSION,
+  };
+  const tombstones = readTombstones();
+  if (stamped.id in tombstones) {
+    delete tombstones[stamped.id];
+    writeTombstones(tombstones);
+  }
   const map = readMirrorMap();
-  map[record.id] = record as SaveSlotRecord<unknown>;
-  writeMirrorMap(map);
+  map[stamped.id] = stamped as SaveSlotRecord<unknown>;
+  return writeMirrorMap(map);
 }
 
-export async function putSaveSlot<T>(record: SaveSlotRecord<T>): Promise<void> {
-  // 先同步落盘到 localStorage 镜像，即使下一毫秒刷新或强杀页面也不会丢档
-  putSaveSlotSync(record);
+export async function putSaveSlot<T>(record: SaveSlotRecord<T>): Promise<SaveWriteResult> {
+  const stamped: SaveSlotRecord<T> = {
+    ...record,
+    schemaVersion: record.schemaVersion ?? SAVE_SCHEMA_VERSION,
+  };
+  const mirrorSaved = putSaveSlotSync(stamped);
+  let idbSaved = false;
+  let error: string | undefined;
   try {
     const db = await openDB();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_SAVES, 'readwrite');
-      tx.objectStore(STORE_SAVES).put(record);
+      tx.objectStore(STORE_SAVES).put(stamped);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
-  } catch {
-    // IndexedDB 在无痕模式或部分移动端 WebView 可能不可用，已由 localStorage 镜像保底
+    idbSaved = true;
+  } catch (err) {
+    error = err instanceof Error ? err.message : 'IndexedDB write failed';
   }
+  return { ok: mirrorSaved || idbSaved, mirrorSaved, idbSaved, error };
 }
 
 export async function getSaveSlot<T>(id: string): Promise<SaveSlotRecord<T> | null> {
-  const mirrorRec = (readMirrorMap()[id] as SaveSlotRecord<T> | undefined) ?? null;
+  const tombstones = readTombstones();
+  const rawMirror = (readMirrorMap()[id] as SaveSlotRecord<T> | undefined) ?? null;
+  const mirrorRec = rawMirror && !isTombstoned(id, rawMirror.updatedAt, tombstones) ? rawMirror : null;
   let idbRec: SaveSlotRecord<T> | null = null;
   try {
     const db = await openDB();
-    idbRec = await new Promise<SaveSlotRecord<T> | null>((resolve, reject) => {
+    const rawIdb = await new Promise<SaveSlotRecord<T> | null>((resolve, reject) => {
       const tx = db.transaction(STORE_SAVES, 'readonly');
       const req = tx.objectStore(STORE_SAVES).get(id);
       req.onsuccess = () => resolve((req.result as SaveSlotRecord<T>) ?? null);
       req.onerror = () => reject(req.error);
     });
+    if (rawIdb && !isTombstoned(id, rawIdb.updatedAt, tombstones)) {
+      idbRec = rawIdb;
+    }
   } catch {
     idbRec = null;
   }
@@ -189,10 +250,11 @@ export async function getSaveSlot<T>(id: string): Promise<SaveSlotRecord<T> | nu
 }
 
 export async function listGameSaveSlots<T>(gameId: string): Promise<SaveSlotRecord<T>[]> {
+  const tombstones = readTombstones();
   const merged = new Map<string, SaveSlotRecord<T>>();
 
   for (const rec of Object.values(readMirrorMap())) {
-    if (rec.gameId === gameId) {
+    if (rec.gameId === gameId && !isTombstoned(rec.id, rec.updatedAt, tombstones)) {
       merged.set(rec.id, rec as SaveSlotRecord<T>);
     }
   }
@@ -207,6 +269,7 @@ export async function listGameSaveSlots<T>(gameId: string): Promise<SaveSlotReco
       req.onerror = () => reject(req.error);
     });
     for (const rec of idbList) {
+      if (isTombstoned(rec.id, rec.updatedAt, tombstones)) continue;
       const prev = merged.get(rec.id);
       if (!prev || rec.updatedAt > prev.updatedAt) {
         merged.set(rec.id, rec);
@@ -220,6 +283,10 @@ export async function listGameSaveSlots<T>(gameId: string): Promise<SaveSlotReco
 }
 
 export async function deleteSaveSlot(id: string): Promise<void> {
+  const tombstones = readTombstones();
+  tombstones[id] = Date.now();
+  writeTombstones(tombstones);
+
   const map = readMirrorMap();
   if (id in map) {
     delete map[id];
@@ -234,6 +301,70 @@ export async function deleteSaveSlot(id: string): Promise<void> {
       tx.onerror = () => reject(tx.error);
     });
   } catch {
-    // 忽略 IndexedDB 异常
+    // 墓碑已落盘，忽略 IndexedDB 异常
   }
+}
+
+export interface SaveExportBundle<T = unknown> {
+  format: 'ai-small-games-save-bundle';
+  schemaVersion: number;
+  gameId: string;
+  exportedAt: number;
+  slots: SaveSlotRecord<T>[];
+}
+
+export async function exportGameSavesJson<T>(gameId: string): Promise<string> {
+  const slots = await listGameSaveSlots<T>(gameId);
+  const bundle: SaveExportBundle<T> = {
+    format: 'ai-small-games-save-bundle',
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    gameId,
+    exportedAt: Date.now(),
+    slots,
+  };
+  return JSON.stringify(bundle, null, 2);
+}
+
+export async function importGameSavesJson<T>(
+  gameId: string,
+  jsonText: string,
+): Promise<{ imported: number; skipped: number; error?: string }> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return { imported: 0, skipped: 0, error: '存档文件不是有效的 JSON 格式' };
+  }
+
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    (parsed as SaveExportBundle<T>).format !== 'ai-small-games-save-bundle' ||
+    !Array.isArray((parsed as SaveExportBundle<T>).slots)
+  ) {
+    return { imported: 0, skipped: 0, error: '存档文件格式不匹配，请选择从本游戏导出的 JSON 文件' };
+  }
+
+  const bundle = parsed as SaveExportBundle<T>;
+  let imported = 0;
+  let skipped = 0;
+  const now = Date.now();
+
+  for (const slot of bundle.slots) {
+    if (!slot || typeof slot.slotId !== 'string' || !slot.data) {
+      skipped += 1;
+      continue;
+    }
+    const normalizedId = `${gameId}:${slot.slotId}`;
+    await putSaveSlot<T>({
+      ...slot,
+      id: normalizedId,
+      gameId,
+      updatedAt: Math.max(typeof slot.updatedAt === 'number' ? slot.updatedAt : now, now),
+      schemaVersion: SAVE_SCHEMA_VERSION,
+    });
+    imported += 1;
+  }
+
+  return { imported, skipped };
 }

@@ -160,6 +160,8 @@ export interface PlayerState {
   hasMeridianInjury: boolean;// 开局经脉暗伤（中期洗髓奇遇根除）
   cauldronTier?: CauldronTier;// 当前炼丹炉品阶
   cauldronId?: CauldronTier; // 当前炼丹炉 ID
+  unlockedRecipeIds?: string[]; // 已习得的炼丹丹方 ID 列表
+  seenGuides?: string[];     // 已阅的新手与玩法引导 ID 列表
   ownedGearIds?: string[];
   equippedGear?: Partial<Record<EquipmentSlot, string>>;
   gearEnhanceLevels?: Partial<Record<EquipmentSlot, number>>;
@@ -216,8 +218,10 @@ export interface CharacterRuntimeState {
   coldShoulderUntilTurn?: number;  // 触犯底线后的“闭门不见”截止旬
   offenseCount?: number;           // 触犯底线次数
   lastAskItemTurn?: number;        // 上次开口求助回合
+  lastPraiseTurn?: number;         // 上次夸赞获益回合（防无限刷好感）
   lastDualCultivationTurn?: number;// 上次双修回合
   impartedByPlayer?: boolean;      // 是否接受过主角反向传功
+  memoryNotes?: string[];          // 角色轻量长期记忆（上限 8 条）
   chatHistory: ChatMessage[];
 }
 
@@ -348,6 +352,7 @@ export interface ItemDef {
   usable: boolean;
   giftValue: number;
   price: number;
+  unlockRecipeId?: string;
   effect?: {
     cultivation?: number;
     hpRestore?: number;

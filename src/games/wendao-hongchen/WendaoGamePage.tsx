@@ -11,6 +11,7 @@ import { CaveAndArtifactModal } from './components/CaveAndArtifactModal';
 import { CeremonyOverlay, type CeremonyEvent } from './components/CeremonyOverlay';
 import { CharacterSetupModal } from './components/CharacterSetupModal';
 import { CultivationSystemModal } from './components/CultivationSystemModal';
+import { DevDebugDrawer } from './components/DevDebugDrawer';
 import { DualCultivationModal } from './components/DualCultivationModal';
 import { EndingOverlayModal } from './components/EndingOverlayModal';
 import { LeftCharacterPanel } from './components/LeftCharacterPanel';
@@ -483,6 +484,8 @@ export default function WendaoGamePage() {
           </div>
         </div>
       )}
+
+      <DevDebugDrawer />
     </div>
   );
 }

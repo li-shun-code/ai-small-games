@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EXPR_GRID_POS, MOOD_LABELS } from '../data/characters';
 import { CHARACTER_OUTFITS, type OutfitId } from '../data/outfits';
 import { extractAssetKey, usePortraitStore } from '../store/usePortraitStore';
@@ -21,7 +21,7 @@ interface Props {
 /**
  * 真人动态立绘组件：
  * 1. 支持 `card`（紧凑头像卡片）与 `fullbody`（舞台全身完整立绘，object-contain object-bottom 不裁剪头脚）。
- * 2. 默认直接渲染由 6 格动作帧无缝溶帧拼接的单文件动态 WebP (`*_anim.webp`)，人物自然原地呼吸/微动，绝非轮播滑图！
+ * 2. 默认直接渲染由 6 格动作帧无缝溶帧拼接的单文件动态 WebP (`*_anim.webp`)，不可见或切后台时自动降级静帧以省电省显存。
  * 3. 切换剧情换装（星灯盛装 / 山海结契礼服）时展示对应超清换装剧照。
  * 4. 若无对应动图（如普通 NPC），直接展示超清原图。
  */
@@ -38,6 +38,7 @@ export function CharacterPortrait({
   compactFallback = false,
 }: Props) {
   const customMap = usePortraitStore((s) => s.customMap);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   const outfitDef =
     outfitId !== 'default'
@@ -56,12 +57,36 @@ export function CharacterPortrait({
   const [imgFailed, setImgFailed] = useState(false);
   const [exprFailed, setExprFailed] = useState(false);
   const [animFailed, setAnimFailed] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
+  const [tabVisible, setTabVisible] = useState(
+    () => typeof document === 'undefined' || document.visibilityState === 'visible',
+  );
 
   useEffect(() => {
     setImgFailed(false);
     setExprFailed(false);
     setAnimFailed(false);
   }, [character.id, outfitId, customPortrait, customExpr, customAnim]);
+
+  useEffect(() => {
+    if (!animateMotion || typeof document === 'undefined') return;
+    const onVisibility = () => setTabVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [animateMotion]);
+
+  useEffect(() => {
+    if (!animateMotion || typeof IntersectionObserver === 'undefined' || !containerRef.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) setIsVisible(entry.isIntersecting);
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, [animateMotion]);
 
   const hasBuiltInAnim = Boolean(character.exprSheetUrl);
   const effectiveAnimSrc = customAnim || (hasBuiltInAnim ? `./assets/games/wendao-hongchen/${animKey}.webp` : undefined);
@@ -70,8 +95,9 @@ export function CharacterPortrait({
 
   const isCustomOutfit = outfitId !== 'default';
   const isFullbody = variant === 'fullbody';
+  const allowMotionNow = animateMotion && isVisible && tabVisible;
   // fullbody 模式跳过 3x2 表情裁剪网格，优先展示完整全身立绘或动态立绘
-  const useAnimatedWebp = Boolean(!isCustomOutfit && animateMotion && effectiveAnimSrc && !animFailed);
+  const useAnimatedWebp = Boolean(!isCustomOutfit && allowMotionNow && effectiveAnimSrc && !animFailed);
   const useExprSheet = Boolean(
     !isFullbody && !isCustomOutfit && !useAnimatedWebp && preferExpression && effectiveExprSrc && !exprFailed,
   );
@@ -79,6 +105,7 @@ export function CharacterPortrait({
 
   return (
     <div
+      ref={containerRef}
       className={`relative overflow-hidden ${
         isFullbody
           ? 'rounded-none border-0 bg-transparent'
@@ -89,6 +116,7 @@ export function CharacterPortrait({
         <img
           src={effectiveAnimSrc}
           alt={character.name}
+          decoding="async"
           onError={() => setAnimFailed(true)}
           className={
             isFullbody

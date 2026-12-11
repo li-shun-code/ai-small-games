@@ -4,6 +4,7 @@ import { STORY_EVENTS } from '../data/events';
 import { ITEM_CATALOG } from '../data/items';
 import { getStageMaxCultivation, REALMS } from '../data/world';
 import type { CharacterId, MoodType, StoryEventDef, XiuxianSaveState } from '../types';
+import { HEROINE_PROFILES } from './relationshipEngine';
 
 export interface ParsedStoryState {
   deltas?: {
@@ -427,21 +428,43 @@ export function generateOfflineChatReply(
     };
   }
 
-  // 4. 夸赞 / 关心 / 倾诉
-  if (/(喜欢|好看|漂亮|美|厉害|辛苦|想你|陪你|多谢|谢谢|保重|道侣|一起|温柔|剑法|丹道|茶)/.test(msg)) {
+  // 4. 夸赞 / 关心 / 倾诉（带角色专长偏好与同旬防刷衰减）
+  const profile = HEROINE_PROFILES[characterId];
+  const hitPreferredTopic = Boolean(profile?.preferredTopics.test(msg));
+  const alreadyPraisedThisTurn = rt.lastPraiseTurn === state.meta.turnCount;
+
+  if (
+    hitPreferredTopic ||
+    /(喜欢|好看|漂亮|美|厉害|辛苦|想你|陪你|多谢|谢谢|保重|道侣|一起|温柔|剑法|丹道|茶)/.test(msg)
+  ) {
+    if (alreadyPraisedThisTurn) {
+      return {
+        replyText: def.isRomance
+          ? `“方才才听你说过这些甜言蜜语，嘴上功夫再好，也不如实打实把修为提上去呢。”`
+          : `“好话听多了也腻，不如切磋两招或去多历练一番。”`,
+        parsed: {
+          mood: 'neutral',
+          relationDelta: 1,
+          innerThought: '同旬反复夸赞，诚意倒是淡了几分。',
+        },
+      };
+    }
+    const baseGain = hitPreferredTopic ? 7 : 4;
     return {
-      replyText: def.isRomance
-        ? `“……当面说这些做什么，叫人耳根都微热了。不过，见你今日平安前来，我心下倒是安稳许多。”`
-        : `“哈哈，${state.player.name}倒是愈发会说话了！闲暇时常来此处对坐论道。”`,
+      replyText: hitPreferredTopic && profile
+        ? `“难得你对【${profile.domainLabel}】也如此上心！既有同道之兴，往后大可多来与我细细切磋。”`
+        : def.isRomance
+          ? `“……当面说这些做什么，叫人耳根都微热了。不过，见你今日平安前来，我心下倒是安稳许多。”`
+          : `“哈哈，${state.player.name}倒是愈发会说话了！闲暇时常来此处对坐论道。”`,
       parsed: {
         mood: def.isRomance ? 'shy' : 'happy',
-        relationDelta: 6,
-        innerThought: '听他这般言语，心里竟有些欢喜。',
+        relationDelta: baseGain,
+        innerThought: hitPreferredTopic ? '投其所好，彼此竟颇有共鸣。' : '听他这般言语，心里竟有些欢喜。',
       },
     };
   }
 
-  // 5. 常规当面交谈
+  // 5. 常规当面交谈（同旬重复闲聊收益衰减）
   const casualReplies = [
     `“刚收完剑势便见你登门。${state.player.name}，你近来经脉吐纳可还顺畅？修行最忌急躁。”`,
     `“九霄近来星潮涌动，外域妖兽频现，你出门历练记得多备几份金疮灵散与回灵丹。”`,
@@ -451,7 +474,7 @@ export function generateOfflineChatReply(
     replyText: casualReplies[state.meta.turnCount % casualReplies.length],
     parsed: {
       mood: 'happy',
-      relationDelta: 4,
+      relationDelta: alreadyPraisedThisTurn ? 1 : 3,
       innerThought: '与他当面闲谈，倒觉轻松自在。',
     },
   };

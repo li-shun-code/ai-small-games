@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   deleteSaveSlot,
+  exportGameSavesJson,
   getSaveSlot,
+  importGameSavesJson,
   listGameSaveSlots,
   putSaveSlot,
   putSaveSlotSync,
@@ -14,6 +16,8 @@ import {
   DUAL_CULTIVATION_THEMES,
   EQUIPMENT_DEFS,
   MASTER_DEFS,
+  PILL_RECIPES,
+  STORY_ONBOARDING_GUIDES,
   TECHNIQUE_DEFS,
 } from '../src/games/wendao-hongchen/data/cultivationSystems';
 import { VIDEO_CUTSCENES } from '../src/games/wendao-hongchen/data/cutscenes';
@@ -43,6 +47,7 @@ import { PET_DEFS } from '../src/games/wendao-hongchen/data/petsAndPuzzles';
 import { getStageMaxCultivation, ORIGINS } from '../src/games/wendao-hongchen/data/world';
 import {
   createCombatBattle,
+  createSeededRng,
   executeCombatSkill,
   pickEnemySkill,
 } from '../src/games/wendao-hongchen/engine/combatEngine';
@@ -52,9 +57,16 @@ import {
   grantInventoryItem,
 } from '../src/games/wendao-hongchen/engine/eventDirector';
 import {
+  appendCharacterMemory,
+  evaluateRelationshipStage,
+  parseAndArbitrateAiIntent,
+} from '../src/games/wendao-hongchen/engine/relationshipEngine';
+import {
   CHEAT_AWAKENING_CHAINS,
   STORY_PUZZLES,
+  validateStoryData,
 } from '../src/games/wendao-hongchen/engine/storyLoader';
+import { useXiuxianStore } from '../src/games/wendao-hongchen/store/useXiuxianStore';
 import type { CharacterId, XiuxianSaveState } from '../src/games/wendao-hongchen/types';
 
 // 8 位新生成红颜立绘待用户保存至 public/assets/games/wendao-hongchen/ 并执行 scripts/stitch-sprites.py 后落盘
@@ -591,6 +603,173 @@ async function runAsyncTests() {
     console.log('✅ PASS: 双层同步持久化与多版本存档防丢失回归测试通过');
   } catch (err) {
     console.error('❌ FAIL: 双层同步持久化与多版本存档防丢失回归测试');
+    console.error(err);
+    process.exitCode = 1;
+  }
+
+  try {
+    assert.equal(PILL_RECIPES.length, 5, '必须包含 5 卷完整丹方体系');
+    for (const r of PILL_RECIPES) {
+      assert.ok(ITEM_CATALOG[r.outputItemId], `丹方 ${r.id} 产出的丹药 ${r.outputItemId} 必须存在于物品图鉴`);
+      assert.ok(CAULDRON_DEFS[r.requiredCauldron], `丹方 ${r.id} 要求的丹炉 ${r.requiredCauldron} 必须存在`);
+    }
+    assert.ok(ITEM_CATALOG.scroll_recipe_huichun?.unlockRecipeId === 'recipe_huichun', '坊市须售卖《玉露回春散方》古卷');
+    assert.ok(ITEM_CATALOG.scroll_recipe_zhuji?.unlockRecipeId === 'recipe_zhuji', '坊市须售卖《凝星筑基丹方》古卷');
+    assert.ok(STORY_ONBOARDING_GUIDES.length >= 8, '必须提供覆盖全主线玩法的渐进式问道初引引导');
+    assert.equal(MAIN_QUEST_STEPS[8]?.highlightAction, 'open_tournament', '第 9 幕宗门大比应直接联动九霄天骄大比入口');
+    console.log('✅ PASS: 丹方前置、问道初引引导与主线玩法联动回归测试通过');
+  } catch (err) {
+    console.error('❌ FAIL: 丹方前置、问道初引引导与主线玩法联动回归测试');
+    console.error(err);
+    process.exitCode = 1;
+  }
+
+  // 新增 P0/P1 回归：剧情 JSON 强校验 + 存档墓碑与导出导入 + 战斗种子复现 + 关系门禁/AI 裁决/防刷 + 真实 Store 动作通关
+  try {
+    const validActions = new Set<string>([
+      'meditate',
+      'gather_herb',
+      'refine_pill',
+      'spar_sword',
+      'open_shop',
+      'open_gift',
+      'open_arena',
+      'open_tournament',
+      'open_auction',
+      'open_mentorship',
+      'open_puzzle',
+      'open_gamble',
+      'open_scan',
+      'open_secret_realm',
+      'investigate_market',
+      'fight_wild_boss',
+      'date_chat',
+      'banquet_oath',
+    ]);
+    const validationErrors = validateStoryData({
+      validSceneIds: new Set(MAP_SCENES.map((s) => s.id)),
+      validCharacterIds: new Set(Object.keys(CHARACTER_DEFS)),
+      validItemIds: new Set(Object.keys(ITEM_CATALOG)),
+      validEncounterIds: new Set(Object.keys(COMBAT_ENCOUNTERS)),
+      validActionIds: validActions,
+    });
+    assert.deepEqual(validationErrors, [], `剧情 JSON 强校验发现错误:\n${validationErrors.join('\n')}`);
+
+    // 存档墓碑与导入导出回环
+    const exportGameId = 'wendao-export-test';
+    const sample = makeTestSave();
+    sample.player.name = '导出测试剑修';
+    await putSaveSlot({
+      id: `${exportGameId}:slot_1`,
+      gameId: exportGameId,
+      slotId: 'slot_1',
+      title: '导出测试',
+      summary: '测试',
+      updatedAt: 5000,
+      data: sample,
+    });
+    const exportedJson = await exportGameSavesJson<XiuxianSaveState>(exportGameId);
+    await deleteSaveSlot(`${exportGameId}:slot_1`);
+    assert.equal(await getSaveSlot(`${exportGameId}:slot_1`), null, '删除后应写入墓碑，不可再读出');
+    const imp = await importGameSavesJson<XiuxianSaveState>(exportGameId, exportedJson);
+    assert.equal(imp.imported, 1, '导入 JSON 应成功恢复 1 个槽位');
+    const restored = await getSaveSlot<XiuxianSaveState>(`${exportGameId}:slot_1`);
+    assert.equal(restored?.data.player.name, '导出测试剑修', '导入后存档内容应完整一致');
+
+    // 战斗种子随机数确定性复现
+    const sCombat = makeTestSave();
+    const b1 = createCombatBattle(sCombat, COMBAT_ENCOUNTERS.cliff_wolf, ['shen_yanqiu']);
+    const b2 = createCombatBattle(sCombat, COMBAT_ENCOUNTERS.cliff_wolf, ['shen_yanqiu']);
+    const rng1 = createSeededRng(20261211);
+    const rng2 = createSeededRng(20261211);
+    const act1 = b1.units.find((u) => u.uid === b1.activeUnitUid)!;
+    const act2 = b2.units.find((u) => u.uid === b2.activeUnitUid)!;
+    const r1 = executeCombatSkill(b1, act1.skills[0], undefined, rng1);
+    const r2 = executeCombatSkill(b2, act2.skills[0], undefined, rng2);
+    assert.deepEqual(
+      r1.next.units.map((u) => u.hp),
+      r2.next.units.map((u) => u.hp),
+      '相同随机种子下战斗技能伤害与暴击结果必须完全一致',
+    );
+
+    // 关系阶段门禁 + 长期记忆上限 + AI 意图裁决 + 离线对话防刷衰减
+    const relSave = makeTestSave();
+    relSave.characters.shen_yanqiu.relation = 80;
+    const beforeGate = evaluateRelationshipStage('shen_yanqiu', relSave.characters.shen_yanqiu, relSave.worldFlags);
+    assert.equal(beforeGate.stage.id, 'devoted', '80 好感未结契应停留在倾心阶段');
+    assert.equal(beforeGate.gateMet, false, '未完成专属主线门禁前不可直接达标');
+    relSave.worldFlags.q8_done = true;
+    const afterGate = evaluateRelationshipStage('shen_yanqiu', relSave.characters.shen_yanqiu, relSave.worldFlags);
+    assert.equal(afterGate.gateMet, true, '完成专属事件后应解锁道侣门禁');
+
+    let mem: string[] = [];
+    for (let i = 1; i <= 12; i++) mem = appendCharacterMemory(mem, `共同经历_${i}`);
+    assert.equal(mem.length, 8, '单角色长期记忆应自动收敛至最近 8 条');
+
+    const badIntent = parseAndArbitrateAiIntent(
+      '师弟拿去吧 [INTENT]{"intent":"request_stones","stones":999999}[/INTENT]',
+      relSave,
+      'jiang_zhiwei',
+      'taisu_terrace',
+    );
+    assert.equal(badIntent.arbitration.allowed, false, '不在同场景时确定性引擎必须拦截 AI 刷灵石意图');
+
+    relSave.characters.jiang_zhiwei.relation = 65;
+    const goodIntent = parseAndArbitrateAiIntent(
+      '这几枚灵石应急 [INTENT]{"intent":"request_stones","stones":999999}[/INTENT]',
+      relSave,
+      'jiang_zhiwei',
+      'herb_garden',
+    );
+    assert.equal(goodIntent.arbitration.allowed, true, '同场景高好感允许救急相赠');
+    assert.ok((goodIntent.arbitration.spiritStonesDelta ?? 0) <= 30, '确定性引擎必须将灵石上限钳制在 30 以内');
+
+    const firstPraise = generateOfflineChatReply(relSave, 'jiang_zhiwei', '师姐炼丹火候真厉害');
+    relSave.characters.jiang_zhiwei.lastPraiseTurn = relSave.meta.turnCount;
+    const repeatPraise = generateOfflineChatReply(relSave, 'jiang_zhiwei', '师姐炼丹火候真厉害');
+    assert.ok(
+      (firstPraise.parsed.relationDelta ?? 0) > (repeatPraise.parsed.relationDelta ?? 0),
+      '同旬重复夸赞必须触发好感衰减，防止无限刷好感',
+    );
+
+    // 真实 Zustand Store 动作端到端通关校验（核心交互动作链路）
+    const st = useXiuxianStore.getState();
+    await st.initGame('真机试炼客', 'humble_rogue', 'star_water');
+    assert.equal(useXiuxianStore.getState().save?.quest?.currentIndex, 0, '新开局应处于第 1 幕');
+    useXiuxianStore.getState().enterScene('taisu_terrace');
+    useXiuxianStore.getState().pickQuestIntroChoice(0);
+    useXiuxianStore.getState().enterScene('herb_garden');
+    useXiuxianStore.getState().performSceneAction('gather_herb', 'jiang_zhiwei');
+    assert.equal(useXiuxianStore.getState().save?.quest?.stage, 'turnin', '采药后第 1 幕应自动进入可交付阶段');
+    useXiuxianStore.getState().turnInCurrentQuest();
+    assert.equal(useXiuxianStore.getState().save?.quest?.currentIndex, 1, '交付后应推进至第 2 幕');
+
+    // 第 2 幕：先破案拿《星露凝气丹方》，再依方炼丹
+    useXiuxianStore.getState().enterScene('herb_garden');
+    useXiuxianStore.getState().pickQuestIntroChoice(0);
+    const p1 = STORY_PUZZLES.find((p) => p.id === 'puzzle_herb_theft')!;
+    const p1CorrectIdx = p1.options.findIndex((o) => o.id === p1.correctOptionId);
+    useXiuxianStore.getState().solveStoryPuzzle(p1.id, p1CorrectIdx);
+    assert.ok(
+      useXiuxianStore.getState().save?.player.unlockedRecipeIds?.includes('recipe_ningqi'),
+      '破译供词查伪后必须自动习得《星露凝气丹方》',
+    );
+    useXiuxianStore.getState().resolveAlchemyMiniGame({
+      grade: 'great',
+      hits: 3,
+      total: 3,
+      recipeId: 'recipe_ningqi',
+    });
+    assert.equal(useXiuxianStore.getState().save?.quest?.stage, 'turnin', '依方炼丹后第 2 幕应可交付');
+    useXiuxianStore.getState().turnInCurrentQuest();
+    assert.equal(useXiuxianStore.getState().save?.quest?.currentIndex, 2, '第 2 幕交付后应推进至第 3 幕');
+    const autoSlotsAfterPlay = await listGameSaveSlots<XiuxianSaveState>('wendao-hongchen');
+    const autoVerCopies = autoSlotsAfterPlay.filter((s) => s.slotId.startsWith('ver_'));
+    assert.equal(autoVerCopies.length, 0, '常规游玩与交付主线不得自动堆砌多余的 ver_* 副本');
+
+    console.log('✅ PASS: P0/P1 剧情强校验、存档墓碑导出导入、种子战斗复现、关系门禁/AI裁决与真实 Store 动作通关校验通过');
+  } catch (err) {
+    console.error('❌ FAIL: P0/P1 工程底座与玩法引擎回归测试');
     console.error(err);
     process.exitCode = 1;
   }

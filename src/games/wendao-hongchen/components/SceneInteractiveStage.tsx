@@ -6,11 +6,13 @@ import {
   ChevronRight,
   ChevronUp,
   Coins,
+  Compass,
   Gavel,
   Gift,
   Heart,
   Map,
   MessageCircle,
+  ScrollText,
   Send,
   ShoppingBag,
   Sparkles,
@@ -26,12 +28,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { sfx } from '@/core/sfx';
 import { CHARACTER_DEFS, CHARACTER_LIST, ROMANCE_IDS } from '../data/characters';
+import { STORY_ONBOARDING_GUIDES } from '../data/cultivationSystems';
 import { COMBAT_ENCOUNTER_LIST, COMBAT_ENCOUNTERS } from '../data/enemies';
 import { ITEM_CATALOG, ITEM_LIST } from '../data/items';
 import { MAIN_QUEST_STEPS, MAP_SCENE_BY_ID, WORLD_REGION_BY_ID } from '../data/mainQuests';
 import { CHARACTER_OUTFITS, resolveStoryOutfit, type OutfitId } from '../data/outfits';
 import { REALMS } from '../data/world';
-import { STORY_PUZZLES } from '../engine/storyLoader';
+import { STORY_PUZZLE_BY_ID, STORY_PUZZLES } from '../engine/storyLoader';
 import { useXiuxianStore } from '../store/useXiuxianStore';
 import type { CharacterId } from '../types';
 import { AlchemyMiniGameModal } from './AlchemyMiniGameModal';
@@ -78,6 +81,10 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
   const setAuctionOpen = useXiuxianStore((s) => s.setAuctionOpen);
   const setCultivationPanelOpen = useXiuxianStore((s) => s.setCultivationPanelOpen);
   const setActivePuzzleId = useXiuxianStore((s) => s.setActivePuzzleId);
+  const markGuideSeen = useXiuxianStore((s) => s.markGuideSeen);
+  const triggerBreakthrough = useXiuxianStore((s) => s.triggerBreakthrough);
+  const setPetPalaceOpen = useXiuxianStore((s) => s.setPetPalaceOpen);
+  const setCaveOpen = useXiuxianStore((s) => s.setCaveOpen);
   const dualCultivate = useXiuxianStore((s) => s.dualCultivate);
   const pushToast = useXiuxianStore((s) => s.pushToast);
 
@@ -288,6 +295,103 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
   const requiredScene = requiredSceneId ? MAP_SCENE_BY_ID[requiredSceneId] : null;
   const requiredRegion = requiredScene ? WORLD_REGION_BY_ID[requiredScene.regionId] : null;
 
+  const unsolvedQuestPuzzle =
+    currentQuest?.puzzleId && !(save.solvedPuzzleIds ?? []).includes(currentQuest.puzzleId)
+      ? STORY_PUZZLE_BY_ID[currentQuest.puzzleId]
+      : null;
+
+  const realmRuleUnmet = (currentQuest?.completionRules ?? []).find((rule) => {
+    if (rule.type === 'minRealm') return save.player.realmIndex < rule.realmIndex;
+    if (rule.type === 'minRealmOrStage') {
+      return (
+        save.player.realmIndex < rule.realmIndex ||
+        (save.player.realmIndex === rule.realmIndex && save.player.realmStage < rule.realmStage)
+      );
+    }
+    return false;
+  });
+
+  const relationRuleUnmet = (currentQuest?.completionRules ?? []).find(
+    (rule) =>
+      rule.type === 'minRelationAny' &&
+      !ROMANCE_IDS.some((id) => (save.characters[id]?.relation ?? 0) >= rule.value),
+  );
+
+  const canBreakthroughNow = save.player.cultivation >= save.player.maxCultivation;
+
+  const activeGuide = STORY_ONBOARDING_GUIDES.find(
+    (g) => g.questIndex === q.currentIndex && !(save.player.seenGuides ?? []).includes(g.id),
+  );
+
+  const subObjectives: Array<{ id: string; label: string; done: boolean; onClick?: () => void }> = [];
+  if (currentQuest && q.stage === 'active') {
+    const puzzleDef = currentQuest.puzzleId ? STORY_PUZZLE_BY_ID[currentQuest.puzzleId] : null;
+    for (const rule of currentQuest.completionRules ?? []) {
+      if (rule.type === 'flag') {
+        const done = Boolean(save.worldFlags[rule.key]);
+        if (puzzleDef && rule.key === puzzleDef.flagOnSolved) {
+          subObjectives.push({
+            id: `rule_${rule.key}`,
+            label: `破解「${puzzleDef.title}」`,
+            done,
+            onClick: () => {
+              if (needTravelViaMap) openWorldMap(null);
+              else {
+                sfx.click();
+                setActivePuzzleId(puzzleDef.id);
+              }
+            },
+          });
+        } else {
+          subObjectives.push({
+            id: `rule_${rule.key}`,
+            label: currentQuest.nextCtaLabel,
+            done,
+            onClick: () => {
+              if (needTravelViaMap) openWorldMap(null);
+              else if (currentQuest.highlightAction) handleActionClick(currentQuest.highlightAction);
+            },
+          });
+        }
+      } else if (rule.type === 'minRealm') {
+        const done = save.player.realmIndex >= rule.realmIndex;
+        const realmName = REALMS[rule.realmIndex]?.name ?? '更高境界';
+        subObjectives.push({
+          id: `rule_realm_${rule.realmIndex}`,
+          label: `突破至「${realmName}」`,
+          done,
+          onClick: () => {
+            if (canBreakthroughNow) triggerBreakthrough();
+            else performSceneAction('meditate', activeCharId);
+          },
+        });
+      } else if (rule.type === 'minRealmOrStage') {
+        const done =
+          save.player.realmIndex > rule.realmIndex ||
+          (save.player.realmIndex === rule.realmIndex && save.player.realmStage >= rule.realmStage);
+        const realmName = REALMS[rule.realmIndex]?.name ?? '炼气期';
+        const stageLabel = rule.realmStage === 2 ? '中期' : rule.realmStage === 3 ? '后期' : '初期';
+        subObjectives.push({
+          id: `rule_stage_${rule.realmIndex}_${rule.realmStage}`,
+          label: `修至「${realmName}${stageLabel}」`,
+          done,
+          onClick: () => {
+            if (canBreakthroughNow) triggerBreakthrough();
+            else performSceneAction('meditate', activeCharId);
+          },
+        });
+      } else if (rule.type === 'minRelationAny') {
+        const done = ROMANCE_IDS.some((id) => (save.characters[id]?.relation ?? 0) >= rule.value);
+        subObjectives.push({
+          id: `rule_rel_${rule.value}`,
+          label: `任意红颜情缘 ≥ ${rule.value}`,
+          done,
+          onClick: () => handleActionClick('date_chat'),
+        });
+      }
+    }
+  }
+
   const handlePrimaryQuestCta = () => {
     if (!currentQuest || needTravelViaMap) {
       openWorldMap(null);
@@ -299,6 +403,20 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
     }
     if (q.stage === 'intro') {
       enterScene(currentQuest.introScene);
+      return;
+    }
+    if (unsolvedQuestPuzzle) {
+      sfx.click();
+      setActivePuzzleId(unsolvedQuestPuzzle.id);
+      return;
+    }
+    if (realmRuleUnmet) {
+      if (canBreakthroughNow) triggerBreakthrough();
+      else performSceneAction('meditate', activeCharId);
+      return;
+    }
+    if (relationRuleUnmet) {
+      handleActionClick('date_chat');
       return;
     }
     if (currentQuest.highlightAction) {
@@ -318,7 +436,15 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
         ? `✦ 任务达成！立即交付【${currentQuest.title}】并开启下一幕`
         : q.stage === 'intro'
           ? `❗ 触发本幕剧情【${currentQuest.title}】`
-          : currentQuest.nextCtaLabel;
+          : unsolvedQuestPuzzle
+            ? `✦ 破译机关 · ${unsolvedQuestPuzzle.title}`
+            : realmRuleUnmet
+              ? canBreakthroughNow
+                ? '✦ 灵气已满！立即运转功法突破境界'
+                : '打坐吐纳积攒修为（破境前置）'
+              : relationRuleUnmet
+                ? '当面论道增进红颜情缘'
+                : currentQuest.nextCtaLabel;
 
   return (
     <div className="relative z-10 flex flex-1 flex-col justify-between px-3 pb-4 pt-3 sm:px-6 lg:px-10">
@@ -605,8 +731,91 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
             ))}
           </div>
         ) : !isPlayingBeats ? (
-          /* 2) 对话结束后：永远给出唯一最醒目的「下一步主线大按钮」+ 可折叠自由活动 */
+          /* 2) 对话结束后：问道初引卡片 + 主线子目标清单 + 智能顺次主线大按钮 */
           <div className="space-y-2">
+            {activeGuide && (
+              <div className="rounded-xl border border-amber-400/45 bg-gradient-to-r from-[#131b30]/95 via-[#181f36]/95 to-[#12182b]/95 px-3.5 py-2.5 shadow-lg backdrop-blur-md">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                      <Compass className="h-3 w-3" />
+                      {activeGuide.badge}
+                    </span>
+                    <span className="font-serif-cn text-sm font-bold text-amber-100">
+                      {activeGuide.title}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {activeGuide.actionLabel && activeGuide.actionType && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.click();
+                          if (activeGuide.actionType === 'open_map') openWorldMap(null);
+                          else if (activeGuide.actionType === 'open_cultivation') setCultivationPanelOpen(true);
+                          else if (activeGuide.actionType === 'open_pet') setPetPalaceOpen(true);
+                          else if (activeGuide.actionType === 'open_cave') setCaveOpen(true);
+                          else if (activeGuide.actionType === 'open_tournament') setTournamentOpen(true);
+                          else if (activeGuide.actionType === 'open_auction') setAuctionOpen(true);
+                        }}
+                        className="rounded-lg border border-amber-300/50 bg-amber-400/20 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition hover:bg-amber-400/35 cursor-pointer"
+                      >
+                        {activeGuide.actionLabel}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.click();
+                        markGuideSeen(activeGuide.id);
+                      }}
+                      className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 transition hover:bg-white/15 hover:text-white cursor-pointer"
+                    >
+                      已悉心领会
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{activeGuide.summary}</p>
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-amber-200/90">
+                  {activeGuide.steps.map((st, idx) => (
+                    <span key={idx} className="inline-flex items-center gap-1">
+                      <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-500/25 text-[10px] font-bold text-amber-200">
+                        {idx + 1}
+                      </span>
+                      {st}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {q.stage === 'active' && subObjectives.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/15 bg-[#0b1120]/85 px-3 py-1.5 backdrop-blur-md">
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300/90">
+                  <ScrollText className="h-3.5 w-3.5" />
+                  本幕进度：
+                </span>
+                {subObjectives.map((obj) => (
+                  <button
+                    key={obj.id}
+                    type="button"
+                    disabled={obj.done}
+                    onClick={() => {
+                      if (!obj.done && obj.onClick) obj.onClick();
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] transition ${
+                      obj.done
+                        ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300 line-through opacity-80'
+                        : 'border-amber-400/45 bg-amber-500/15 font-semibold text-amber-100 hover:border-amber-300 hover:bg-amber-500/25 cursor-pointer'
+                    }`}
+                  >
+                    <span>{obj.done ? '✓' : '○'}</span>
+                    <span>{obj.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button
                 size="lg"
@@ -860,20 +1069,36 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
             <div className="grid max-h-[60vh] grid-cols-1 gap-2.5 overflow-y-auto sm:grid-cols-2">
               {SHOP_ITEMS.map((item) => {
                 const price = Math.max(10, Math.round(item.price * discount));
-                const canAfford = save.player.spiritStones >= price;
+                const alreadyLearned = Boolean(
+                  item.unlockRecipeId &&
+                    (save.player.unlockedRecipeIds ?? []).includes(item.unlockRecipeId),
+                );
+                const canAfford = save.player.spiritStones >= price && !alreadyLearned;
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-col justify-between rounded-xl border border-white/15 bg-white/5 p-3"
+                    className={`flex flex-col justify-between rounded-xl border p-3 ${
+                      alreadyLearned
+                        ? 'border-emerald-400/35 bg-emerald-950/20'
+                        : item.unlockRecipeId
+                          ? 'border-amber-400/40 bg-amber-500/10'
+                          : 'border-white/15 bg-white/5'
+                    }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-1.5">
                         <span className="font-serif-cn text-sm font-bold text-amber-100">
                           {item.name}
                         </span>
-                        <Badge variant="secondary" className="text-[10px]">
-                          赠礼 +{item.giftValue}
-                        </Badge>
+                        {item.unlockRecipeId ? (
+                          <Badge variant={alreadyLearned ? 'jade' : 'default'} className="text-[10px]">
+                            {alreadyLearned ? '已习得丹方' : '丹方古卷'}
+                          </Badge>
+                        ) : (
+                          <Badge variant="secondary" className="text-[10px]">
+                            赠礼 +{item.giftValue}
+                          </Badge>
+                        )}
                       </div>
                       <p className="mt-1 text-xs text-slate-300/85">{item.desc}</p>
                     </div>
@@ -888,7 +1113,7 @@ export function SceneInteractiveStage({ onOpenChat }: Props) {
                         }}
                         className="bg-amber-400 text-slate-950 hover:bg-amber-300"
                       >
-                        立即买下
+                        {alreadyLearned ? '已习得' : item.unlockRecipeId ? '购得研习' : '立即买下'}
                       </Button>
                     </div>
                   </div>

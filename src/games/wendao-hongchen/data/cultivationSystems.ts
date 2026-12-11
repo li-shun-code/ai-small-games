@@ -241,6 +241,246 @@ export const CAULDRON_DEFS: Record<CauldronTier, CauldronDef> = {
 
 export const CAULDRON_CATALOG: Record<CauldronTier, CauldronDef> = CAULDRON_DEFS;
 
+export interface PillRecipeDef {
+  id: string;
+  name: string;
+  pillName: string;
+  quality: QualityTier;
+  requiredCauldron: CauldronTier;
+  herbItemId: string;
+  herbCost: number;
+  stoneCost: number;
+  outputItemId: string;
+  baseOutputCount: number;
+  cultivationReward: number;
+  unlockHint: string;
+  desc: string;
+}
+
+export const PILL_RECIPES: PillRecipeDef[] = [
+  {
+    id: 'recipe_ningqi',
+    name: '《星露凝气丹方》',
+    pillName: '星露凝气丹',
+    quality: 'mortal',
+    requiredCauldron: 'bronze_cracked',
+    herbItemId: 'star_herb',
+    herbCost: 1,
+    stoneCost: 0,
+    outputItemId: 'ningqi_pill',
+    baseOutputCount: 1,
+    cultivationReward: 35,
+    unlockHint: '第一幕【药谷冤案】查明窃药真凶后，由百草谷丹圣南宫青檀亲授',
+    desc: '太素百草谷入门丹方，以星露灵草炼化灵液，最宜炼气期稳固根基、增长修为。',
+  },
+  {
+    id: 'recipe_huichun',
+    name: '《玉露回春散方》',
+    pillName: '凡品回春散',
+    quality: 'mortal',
+    requiredCauldron: 'bronze_cracked',
+    herbItemId: 'star_herb',
+    herbCost: 1,
+    stoneCost: 8,
+    outputItemId: 'healing_powder',
+    baseOutputCount: 2,
+    cultivationReward: 25,
+    unlockHint: '云崖夜市坊市购入丹方玉简，或拜师南宫青檀获赠',
+    desc: '药谷外门疗伤古方，出炉即得两份回春散，外域讨妖与闯阵必备补给。',
+  },
+  {
+    id: 'recipe_chiyang',
+    name: '《赤阳护脉丹方》',
+    pillName: '清台护心丹',
+    quality: 'spirit',
+    requiredCauldron: 'bronze_cracked',
+    herbItemId: 'star_herb',
+    herbCost: 2,
+    stoneCost: 20,
+    outputItemId: 'huxin_pill',
+    baseOutputCount: 2,
+    cultivationReward: 55,
+    unlockHint: '第三幕【残方解毒】推演君臣佐使配伍后自动领悟',
+    desc: '烈阳花配温脉参中和玄冥寒毒的上古药方，可护持心脉、大幅稳固道心。',
+  },
+  {
+    id: 'recipe_zhuji',
+    name: '《凝星筑基丹方》',
+    pillName: '筑基破境丹',
+    quality: 'xuan',
+    requiredCauldron: 'crimson_xuan',
+    herbItemId: 'star_herb',
+    herbCost: 2,
+    stoneCost: 45,
+    outputItemId: 'foundation_pill',
+    baseOutputCount: 1,
+    cultivationReward: 80,
+    unlockHint: '云崖夜市坊市购入《筑基丹方玉简》，需赤火玄炉及以上方可开炉',
+    desc: '冲击大境界破境渡劫之重宝丹方，服之气血灵力暴涨、渡劫成算大增。',
+  },
+  {
+    id: 'recipe_xingyuan',
+    name: '《太素九纹星元丹方》',
+    pillName: '九转凝星露',
+    quality: 'earth',
+    requiredCauldron: 'taisu_ancient',
+    herbItemId: 'star_herb',
+    herbCost: 3,
+    stoneCost: 80,
+    outputItemId: 'ningxing_dew',
+    baseOutputCount: 1,
+    cultivationReward: 130,
+    unlockHint: '第四幕剑冢遗刻共鸣觉醒，或南宫青檀传授；须上古太素宝鼎方可承火',
+    desc: '失传千年的地品星辰秘方，成丹可引星辉洗髓、大幅延寿与精进修为。',
+  },
+];
+
+export const PILL_RECIPE_BY_ID: Record<string, PillRecipeDef> = PILL_RECIPES.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<string, PillRecipeDef>,
+);
+
+export const CAULDRON_RANK: Record<CauldronTier, number> = {
+  bronze_cracked: 0,
+  crimson_xuan: 1,
+  taisu_ancient: 2,
+};
+
+export interface StoryOnboardingGuide {
+  id: string;
+  questIndex: number;
+  badge: string;
+  title: string;
+  summary: string;
+  steps: string[];
+  actionLabel?: string;
+  actionType?: 'open_map' | 'open_cultivation' | 'open_pet' | 'open_cave' | 'open_tournament' | 'open_auction';
+}
+
+export const STORY_ONBOARDING_GUIDES: StoryOnboardingGuide[] = [
+  {
+    id: 'guide_act1_map_herb',
+    questIndex: 0,
+    badge: '问道初引 · 其一',
+    title: '御剑舆图与灵气吐纳',
+    summary: '九霄六大宗门与外域险地皆通过「世界舆图」往来；每旬拥有精力点，用尽后回大地图点【结旬休整】即可回满并领俸禄，本作无时间上限。',
+    steps: [
+      '点下方金字主线按钮打开【世界舆图】，进入「太素观星阁 → 百草悬圃」',
+      '在百草悬圃采摘星露草，既可交差，也是后续依丹方炼丹的必备主药',
+    ],
+    actionLabel: '打开世界舆图',
+    actionType: 'open_map',
+  },
+  {
+    id: 'guide_act1_puzzle_alchemy',
+    questIndex: 1,
+    badge: '问道初引 · 其二',
+    title: '古阵推理与「先有丹方，再开丹炉」',
+    summary: '主线中嵌入了仙侠动脑解密与真实炼丹炉：必须先通过剧情或坊市习得【丹方】，再投灵草控三段炉火成丹。主线大按钮会自动依次引导每一步，不会卡关！',
+    steps: [
+      '先点主线大按钮进入【供词查伪】，揪出窃药真凶即可获南宫丹圣亲授《星露凝气丹方》',
+      '习得丹方后，再点主线大按钮选中《星露凝气丹方》，在黄金温区锁定三火成丹',
+    ],
+  },
+  {
+    id: 'guide_act1_gear_combat',
+    questIndex: 2,
+    badge: '问道初引 · 其三',
+    title: '五行破阵、法宝装备与回合斗法',
+    summary: '外域妖兽凶猛且存在严格境界压制！迎战前可先点顶部【功法装备】查看或强化法器与实战神通，也可在纳戒中备好回春散。',
+    steps: [
+      '先破译【五行灵脉归位阵】取回护身机缘，再迎战云崖星煞妖狼',
+      '击败妖狼后将触发第一重奇遇：太素星盘饮血启封，彻底治愈经脉暗伤',
+    ],
+    actionLabel: '查看功法装备',
+    actionType: 'open_cultivation',
+  },
+  {
+    id: 'guide_act2_breakthrough_bond',
+    questIndex: 3,
+    badge: '问道初引 · 其四',
+    title: '闭关破境与当面红尘结缘',
+    summary: '修为条攒满 100% 时顶部会亮起【点击突破】；与红颜同门交往须亲赴其所在殿宇，点右上角人物菜单即可当面论道、赠礼或好感达 40 后共参双修。',
+    steps: [
+      '打坐吐纳或服丹攒满修为，突破至【炼气中期】',
+      '与任意一位红颜当面论道或赠礼，使好感达到 20 即可赴云崖夜市',
+    ],
+  },
+  {
+    id: 'guide_act2_market_auction',
+    questIndex: 4,
+    badge: '问道初引 · 其五',
+    title: '云崖坊市、珍宝拍卖与丹方扩充',
+    summary: '沧溟蜃楼汇聚九霄奇珍：可在坊市买下《玉露回春散方》《凝星筑基丹方》等丹方与神兵，也可进入【珍宝阁拍卖行】与萧沉竞拍或去赌石坊一试手气。',
+    steps: [
+      '在云崖夜市购置丹方或心仪物资，顺势捡漏地品丹炉【上古太素宝鼎】',
+    ],
+    actionLabel: '前往珍宝拍卖行',
+    actionType: 'open_auction',
+  },
+  {
+    id: 'guide_act2_pet_taming',
+    questIndex: 5,
+    badge: '问道初引 · 其六',
+    title: '灵宠仙苑 · 机缘结契助战',
+    summary: '击败迷雾竹林【九尾赤狐妖】后，可打开顶部【灵宠】仙苑结契赤狐幼崽「绒绒」，喂养进化后可提供强力战斗与探索增益！',
+    steps: [
+      '击败九尾赤狐妖后，点顶部【灵宠】收养灵宠并设为出战',
+    ],
+    actionLabel: '打开灵宠仙苑',
+    actionType: 'open_pet',
+  },
+  {
+    id: 'guide_act3_tribulation',
+    questIndex: 6,
+    badge: '问道初引 · 其七',
+    title: '大境界渡劫与先天道果',
+    summary: '玄冥黑蛟乃筑基大妖，炼气期硬闯必遭境界压制！请先将炼气修为升至圆满并渡劫踏入【筑基期】（可择红颜护法并觉醒先天本命道果），再破星锁斩蛟洗髓！',
+    steps: [
+      '修为圆满后点击顶部【⚡ 渡劫破境】晋入筑基期，再破二十八宿星锁斩杀黑蛟',
+    ],
+  },
+  {
+    id: 'guide_act3_mentorship',
+    questIndex: 7,
+    badge: '问道初引 · 其八',
+    title: '拜师名门与灌顶传功',
+    summary: '破译百草谷残缺丹方后不仅领悟《赤阳护脉丹方》，更可于【功法装备 → 拜师传功】中择一正道或魔道名师拜入师门，获赠镇派绝学与定期灌顶！',
+    steps: [
+      '推演君臣佐使药性配伍后，可打开【功法装备】拜师学艺并强化战力',
+    ],
+    actionLabel: '打开拜师与修炼录',
+    actionType: 'open_cultivation',
+  },
+  {
+    id: 'guide_act3_tournament',
+    questIndex: 8,
+    badge: '问道初引 · 其九',
+    title: '九霄天骄大比 · 三轮晋级与押注',
+    summary: '演武大比分为三轮晋级赛，开战前可打听对手破绽、以灵石押注翻倍盈利，更有嘴炮破防增益，一雪昔日外门受辱之耻！',
+    steps: [
+      '点主线大按钮开启【九霄天骄大比】，登台连克强敌夺得魁首',
+    ],
+    actionLabel: '进入天骄大比',
+    actionType: 'open_tournament',
+  },
+  {
+    id: 'guide_act4_cave_dual',
+    questIndex: 9,
+    badge: '问道初引 · 其十',
+    title: '洞府仙居、宗门阶位与魔宫风云',
+    summary: '晋入【金丹期】后，别忘了在顶部【洞府】升级聚灵阵与药圃、晋升宗门阶位领高额俸禄，并可于绯月大殿与魔尊商灼华共议正邪大局！',
+    steps: [
+      '修为突破至金丹期，并在绯月大殿与魔尊或圣女当面议事',
+    ],
+    actionLabel: '查看洞府与宗门阶位',
+    actionType: 'open_cave',
+  },
+];
+
 export interface MasterDef {
   id: string;
   characterId: CharacterId;

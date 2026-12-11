@@ -82,7 +82,7 @@ export function SaveLoadDialog({
             多版本玉简存档管理
           </DialogTitle>
           <DialogDescription>
-            双层本地持久化（IndexedDB + localStorage 同步镜像），自动保留最近 8 个历史版本，开新周目也不会覆盖旧存档。
+            默认仅维护 1 份自动存档（不再自动堆砌多份副本、节省内存），需要留档时可手动新建快照（最多保留 3 份）或导出本地 JSON。
           </DialogDescription>
         </DialogHeader>
 

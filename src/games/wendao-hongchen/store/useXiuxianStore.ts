@@ -13,9 +13,11 @@ import {
 import { CHARACTER_DEFS, CHARACTER_LIST, ROMANCE_IDS } from '../data/characters';
 import {
   CAULDRON_CATALOG,
+  CAULDRON_RANK,
   DUAL_CULTIVATION_THEMES,
   EQUIPMENT_CATALOG,
   MASTER_CATALOG,
+  PILL_RECIPE_BY_ID,
   TECHNIQUE_CATALOG,
   type CauldronId,
   type EquipSlot,
@@ -80,6 +82,10 @@ import {
   type ParsedStoryState,
 } from '../engine/eventDirector';
 import {
+  appendCharacterMemory,
+  parseAndArbitrateAiIntent,
+} from '../engine/relationshipEngine';
+import {
   buildCharacterChatMessages,
   buildStoryPromptMessages,
   CHAT_STATE_END,
@@ -104,7 +110,7 @@ import type {
 } from '../types';
 
 const GAME_ID = 'wendao-hongchen';
-const MAX_HISTORY_VERSIONS = 8;
+const MAX_HISTORY_VERSIONS = 3;
 
 function buildSaveSlotRecord(
   cur: XiuxianSaveState,
@@ -250,6 +256,12 @@ function normalizeSave(raw: XiuxianSaveState): XiuxianSaveState {
       spiritRootTier: raw.player.spiritRootTier ?? 'flawed',
       hasMeridianInjury: raw.player.hasMeridianInjury ?? false,
       cauldronId: raw.player.cauldronId ?? 'bronze_cracked',
+      unlockedRecipeIds: Array.isArray(raw.player.unlockedRecipeIds)
+        ? raw.player.unlockedRecipeIds
+        : raw.worldFlags?.puzzle_herb_theft_solved || raw.worldFlags?.q2_pill_refined
+          ? ['recipe_ningqi']
+          : [],
+      seenGuides: Array.isArray(raw.player.seenGuides) ? raw.player.seenGuides : [],
       ownedGearIds: Array.isArray(raw.player.ownedGearIds)
         ? raw.player.ownedGearIds
         : ['eq_rust_sword', 'eq_servant_robe', 'eq_cracked_jade', 'eq_star_disk_broken'],
@@ -390,6 +402,8 @@ function createInitialSave(
       spiritRootTier: 'flawed',
       hasMeridianInjury: true,
       cauldronId: 'bronze_cracked',
+      unlockedRecipeIds: [],
+      seenGuides: [],
       realmIndex: 0,
       realmStage: 0,
       cultivation: 10,
@@ -596,6 +610,8 @@ interface XiuxianStore {
   receiveMasterImpart: () => void;
   impartToCharacter: (charId: CharacterId) => void;
   upgradeCauldron: (cauldronId: CauldronId) => void;
+  unlockPillRecipe: (recipeId: string) => void;
+  markGuideSeen: (guideId: string) => void;
   triggerCheatAwakening: (cheatId: 'cheat_astrolabe_blood' | 'cheat_cold_pool' | 'cheat_ancient_cauldron' | 'cheat_sword_tomb_body') => void;
   tamePet: (petId: PetId) => void;
   canInteractFaceToFace: (charId: CharacterId) => boolean;
@@ -715,9 +731,11 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
   pushToast: (text, tone = 'gold') => {
     const id = Date.now();
     set({ toast: { id, text, tone } });
-    window.setTimeout(() => {
-      if (get().toast?.id === id) set({ toast: null });
-    }, 3800);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        if (get().toast?.id === id) set({ toast: null });
+      }, 3800);
+    }
   },
 
   dismissLetter: () => set({ activeLetter: null }),
@@ -752,6 +770,27 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       const nextFlags = { ...cur.worldFlags, [puzzle.flagOnSolved]: true };
       const prevSolved = cur.solvedPuzzleIds ?? [];
       const nextSolved = prevSolved.includes(puzzle.id) ? prevSolved : [...prevSolved, puzzle.id];
+      const prevRecipes = cur.player.unlockedRecipeIds ?? [];
+      const nextRecipes = [...prevRecipes];
+      let nextInv = cur.inventory;
+      let extraRewardNote = '';
+
+      if (puzzle.id === 'puzzle_herb_theft') {
+        if (!nextRecipes.includes('recipe_ningqi')) {
+          nextRecipes.push('recipe_ningqi');
+          extraRewardNote = ' · 获南宫丹圣亲授【《星露凝气丹方》】';
+        }
+        const herbCount = nextInv.find((i) => i.itemId === 'star_herb')?.count ?? 0;
+        if (herbCount < 1) {
+          nextInv = grantInventoryItem(nextInv, 'star_herb', 1).inventory;
+        }
+      } else if (puzzle.id === 'puzzle_elixir_balance') {
+        if (!nextRecipes.includes('recipe_chiyang')) {
+          nextRecipes.push('recipe_chiyang');
+          extraRewardNote = ' · 领悟【《赤阳护脉丹方》】';
+        }
+      }
+
       const draft: XiuxianSaveState = {
         ...cur,
         player: {
@@ -760,21 +799,28 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
           spiritStones: cur.player.spiritStones + puzzle.reward.spiritStones,
           mindset: clamp(cur.player.mindset + 6, 0, 100),
           reputation: (cur.player.reputation ?? 0) + 6,
+          unlockedRecipeIds: nextRecipes,
         },
+        inventory: nextInv,
         worldFlags: nextFlags,
         solvedPuzzleIds: nextSolved,
-        factLedger: appendFactLedger(cur.factLedger, `破译了【${puzzle.title}】`),
+        factLedger: appendFactLedger(cur.factLedger, `破译了【${puzzle.title}】${extraRewardNote}`),
       };
       const { next, justCompletedObjective } = checkAndSyncQuest(draft);
-      set({ save: next, activePuzzleId: null });
+      set({ save: next });
       get().pushToast(
         justCompletedObjective
-          ? `✦ 破阵成功！修为 +${puzzle.reward.cultivation}，主线已达成！`
-          : `破译【${puzzle.title}】成功！修为 +${puzzle.reward.cultivation} · 灵石 +${puzzle.reward.spiritStones}`,
+          ? `✦ 破阵成功！修为 +${puzzle.reward.cultivation}${extraRewardNote}，主线已达成！`
+          : `破译【${puzzle.title}】成功！修为 +${puzzle.reward.cultivation} · 灵石 +${puzzle.reward.spiritStones}${extraRewardNote}`,
         'gold',
       );
       get().saveToSlot('autosave');
-      return { correct: true, message: puzzle.successText };
+      return {
+        correct: true,
+        message: extraRewardNote
+          ? `${puzzle.successText}\n\n✦ ${extraRewardNote.slice(3)}`
+          : puzzle.successText,
+      };
     }
 
     sfx.defeat();
@@ -987,12 +1033,18 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const nextLearned = learned.includes(master.giftTechniqueId)
       ? learned
       : [...learned, master.giftTechniqueId];
+    const prevRecipes = cur.player.unlockedRecipeIds ?? [];
+    const nextRecipes =
+      masterId === 'master_nangong' && !prevRecipes.includes('recipe_huichun')
+        ? [...prevRecipes, 'recipe_huichun']
+        : prevRecipes;
     const next = syncDerivedHpMp({
       ...cur,
       player: {
         ...cur.player,
         spiritStones: cur.player.spiritStones - master.costStones,
         masterId,
+        unlockedRecipeIds: nextRecipes,
         learnedTechniqueIds: nextLearned,
         techniqueLevels: {
           ...(cur.player.techniqueLevels ?? {}),
@@ -1102,29 +1154,73 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     get().saveToSlot('autosave');
   },
 
+  unlockPillRecipe: (recipeId) => {
+    const cur = get().save;
+    const recipe = PILL_RECIPE_BY_ID[recipeId];
+    if (!cur || !recipe) return;
+    const prev = cur.player.unlockedRecipeIds ?? [];
+    if (prev.includes(recipeId)) return;
+    sfx.chimeReward();
+    set({
+      save: {
+        ...cur,
+        player: { ...cur.player, unlockedRecipeIds: [...prev, recipeId] },
+      },
+    });
+    get().pushToast(`习得新丹方【${recipe.name}】！可在百草悬圃依方开炉炼丹！`, 'gold');
+    get().saveToSlot('autosave');
+  },
+
+  markGuideSeen: (guideId) => {
+    const cur = get().save;
+    if (!cur) return;
+    const prev = cur.player.seenGuides ?? [];
+    if (prev.includes(guideId)) return;
+    set({
+      save: {
+        ...cur,
+        player: { ...cur.player, seenGuides: [...prev, guideId] },
+      },
+    });
+    get().saveToSlot('autosave');
+  },
+
   triggerCheatAwakening: (cheatId) => {
     const cur = get().save;
     if (!cur || cur.worldFlags[cheatId]) return;
     sfx.victory();
     const nextFlags = { ...cur.worldFlags, [cheatId]: true };
     const nextPlayer = { ...cur.player };
+    const ownedGear = [...(nextPlayer.ownedGearIds ?? [])];
+    const equippedGear = { ...(nextPlayer.equippedGear ?? {}) };
+    const recipes = [...(nextPlayer.unlockedRecipeIds ?? [])];
     let msg = '';
 
     if (cheatId === 'cheat_astrolabe_blood') {
       nextPlayer.hasMeridianInjury = false;
       nextPlayer.cultivation += 65;
-      msg = '【奇遇觉醒】太素星盘饮血启封！经脉暗伤彻底痊愈，修为暴涨 +65！';
+      if (!ownedGear.includes('eq_star_disk_awake')) ownedGear.push('eq_star_disk_awake');
+      equippedGear.relic = 'eq_star_disk_awake';
+      nextPlayer.ownedGearIds = ownedGear;
+      nextPlayer.equippedGear = equippedGear;
+      msg = '【奇遇觉醒】太素星盘饮血启封！经脉暗伤痊愈，异宝晋阶【启封太素星盘】，修为 +65！';
     } else if (cheatId === 'cheat_cold_pool') {
       nextPlayer.spiritRootTier = 'earth';
       nextPlayer.cultivation += 90;
-      msg = '【奇遇觉醒】寒潭洗髓改命成功！灵根蜕变为【地灵根】，修炼速度翻倍！';
+      msg = '【奇遇觉醒】寒潭洗髓改命成功！灵根蜕变为【双系地灵根】，修炼速度翻倍！';
     } else if (cheatId === 'cheat_ancient_cauldron') {
       nextPlayer.cauldronId = 'taisu_ancient';
-      msg = '【奇遇觉醒】夜市捡漏上古【太素玄星宝鼎】！丹道成丹率臻至化境！';
+      msg = '【奇遇觉醒】云崖捡漏地品神鼎【上古太素宝鼎】！丹道成丹率与极品率飙升！';
     } else if (cheatId === 'cheat_sword_tomb_body') {
       nextPlayer.spiritRootTier = 'celestial_star';
       nextPlayer.cultivation += 140;
-      msg = '【奇遇觉醒】剑冢遗刻共鸣，蜕变为【变异星辰灵体】！全属性战力暴涨！';
+      if (!ownedGear.includes('eq_star_meteor_sword')) ownedGear.push('eq_star_meteor_sword');
+      equippedGear.weapon = 'eq_star_meteor_sword';
+      if (!recipes.includes('recipe_xingyuan')) recipes.push('recipe_xingyuan');
+      nextPlayer.ownedGearIds = ownedGear;
+      nextPlayer.equippedGear = equippedGear;
+      nextPlayer.unlockedRecipeIds = recipes;
+      msg = '【奇遇觉醒】剑冢遗刻共鸣，蜕变为【变异星辰灵体】，获地品神兵【太素星陨剑】与《太素九纹星元丹方》！';
     }
 
     const next = syncDerivedHpMp({
@@ -1416,7 +1512,6 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       'gold',
     );
     get().saveToSlot('autosave');
-    void get().createVersionSnapshot(`渡劫破境 · ${getRealmDisplay(res.player.realmIndex, res.player.realmStage)}`);
   },
 
   unlockPet: (petId) => {
@@ -2243,8 +2338,11 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         : `主线达成！修为 +${rew.cultivation} · 灵石 +${rew.spiritStones}`,
       'gold',
     );
+    if (q.currentIndex === 2) get().triggerCheatAwakening('cheat_astrolabe_blood');
+    if (q.currentIndex === 4) get().triggerCheatAwakening('cheat_ancient_cauldron');
+    if (q.currentIndex === 6) get().triggerCheatAwakening('cheat_cold_pool');
+    if (q.currentIndex === 8) get().triggerCheatAwakening('cheat_sword_tomb_body');
     get().saveToSlot('autosave');
-    void get().createVersionSnapshot(`完成主线 · ${step.title}`);
   },
 
   replayFromQuestNode: (questIndex, mode) => {
@@ -2429,6 +2527,9 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       if (speakerId === 'murong_fei' && newsIds.includes('news_murong_candy')) {
         relGain += 5;
       }
+      if (sceneId === 'feiyue_main_hall' || speakerId === 'shang_zhuohua' || speakerId === 'murong_fei') {
+        nextFlags.q10_feiyue_talked = true;
+      }
       mindsetGain = 5;
       cultGain = 15;
     } else if (actionId === 'banquet_oath') {
@@ -2561,6 +2662,14 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const item = ITEM_CATALOG[itemId];
     if (!item || item.price <= 0) return;
 
+    if (item.unlockRecipeId) {
+      const unlocked = cur.player.unlockedRecipeIds ?? [];
+      if (unlocked.includes(item.unlockRecipeId)) {
+        get().pushToast('你已习得此丹方，无需重复购买！', 'gold');
+        return;
+      }
+    }
+
     const perks = cur.player.destinyPerks ?? [];
     const newsIds = cur.activeNewsIds ?? [];
     let discount = cur.player.origin === 'humble_rogue' ? 0.8 : 1.0;
@@ -2575,14 +2684,22 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     }
 
     sfx.chimeReward();
-    const granted = grantInventoryItem(cur.inventory, itemId, 1);
+    let nextInv = cur.inventory;
+    let nextUnlockedRecipes = cur.player.unlockedRecipeIds ?? [];
+    if (item.unlockRecipeId) {
+      nextUnlockedRecipes = [...nextUnlockedRecipes, item.unlockRecipeId];
+    } else {
+      nextInv = grantInventoryItem(cur.inventory, itemId, 1).inventory;
+    }
+
     const draft: XiuxianSaveState = {
       ...cur,
       player: {
         ...cur.player,
         spiritStones: cur.player.spiritStones - finalPrice,
+        unlockedRecipeIds: nextUnlockedRecipes,
       },
-      inventory: granted.inventory,
+      inventory: nextInv,
       worldFlags: {
         ...cur.worldFlags,
         q3_bought_item: true,
@@ -2592,8 +2709,16 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const { next, justCompletedObjective } = checkAndSyncQuest(draft);
     set({ save: next });
 
+    const learnedRecipe = item.unlockRecipeId ? PILL_RECIPE_BY_ID[item.unlockRecipeId] : undefined;
     if (justCompletedObjective) {
-      get().pushToast(`已购入【${item.name}】！关闭坊市后点击绿色按钮推进剧情！`, 'gold');
+      get().pushToast(
+        learnedRecipe
+          ? `习得新丹方【${learnedRecipe.name}】！关闭坊市后点击绿色按钮推进剧情！`
+          : `已购入【${item.name}】！关闭坊市后点击绿色按钮推进剧情！`,
+        'gold',
+      );
+    } else if (learnedRecipe) {
+      get().pushToast(`花费 ${finalPrice} 灵石购得古卷，习得新丹方【${learnedRecipe.name}】！`, 'gold');
     } else {
       get().pushToast(
         discount < 1
@@ -2763,7 +2888,6 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       'jade',
     );
     get().saveToSlot('autosave');
-    void get().createVersionSnapshot(`结旬休整 · 第${next.player.year}年${next.player.month}月`);
   },
 
   dismissEnding: () => set({ activeEndingId: null }),
@@ -2888,15 +3012,20 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const newsIds = cur.activeNewsIds ?? [];
     const derived = computePlayerCombatStats(cur);
     const cauldron = CAULDRON_CATALOG[cur.player.cauldronId ?? 'bronze_cracked'] ?? CAULDRON_CATALOG.bronze_cracked;
+    const recipe = PILL_RECIPE_BY_ID[res.recipeId] ?? PILL_RECIPE_BY_ID.recipe_ningqi;
+    const outputItem = ITEM_CATALOG[recipe.outputItemId];
+    const outputName = outputItem?.name ?? recipe.name;
     const nextFlags = { ...cur.worldFlags, q2_pill_refined: true };
     let nextInv = cur.inventory;
-    // 消耗一株真实灵草（若无则免扣，不卡主线）
+    // 按丹方消耗对应灵草（若数量不足则仅扣除现有，避免卡死主线）
     const herbSlot = nextInv.find((i) => i.itemId === 'star_herb' && i.count > 0);
-    if (herbSlot) {
+    if (herbSlot && recipe.herbCost > 0) {
+      const deduct = Math.min(herbSlot.count, recipe.herbCost);
       nextInv = nextInv
-        .map((i) => (i.itemId === 'star_herb' ? { ...i, count: i.count - 1 } : i))
+        .map((i) => (i.itemId === 'star_herb' ? { ...i, count: i.count - deduct } : i))
         .filter((i) => i.count > 0);
     }
+    const nextStones = Math.max(0, cur.player.spiritStones - recipe.stoneCost);
 
     const nextChars = { ...cur.characters };
     const q = cur.quest ?? { currentIndex: 0, stage: 'intro' as const };
@@ -2908,6 +3037,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
           ...cur.player,
           ap: Math.max(0, cur.player.ap - 1),
           hp: Math.max(20, (cur.player.hp ?? 200) - 55),
+          spiritStones: nextStones,
           cultivation: cur.player.cultivation + 12,
         },
         inventory: nextInv,
@@ -2925,7 +3055,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
           speakerId: 'jiang_zhiwei',
           speakerName: '姜知微',
           mood: 'surprised',
-          playerLine: `以【${cauldron.name}】控火失衡，轰然炸炉`,
+          playerLine: `依【${recipe.name}】以【${cauldron.name}】控火失衡，轰然炸炉`,
           content: '姜知微顶着一头炉灰轻咳两声：“师弟……下回控火莫要太急，险些把药圃屋顶掀翻了！”',
           deltaSummary: ['炸炉气血 -55', '修为 +12'],
         },
@@ -2936,14 +3066,15 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
 
     const isLegendary = res.grade === 'legendary' || perks.includes('perk_pill_master');
     const cultGain =
-      Math.round((isLegendary ? 65 : 35) * derived.cultSpeedMult) +
+      Math.round((isLegendary ? recipe.cultivationReward * 1.6 : recipe.cultivationReward) * derived.cultSpeedMult) +
       (newsIds.includes('news_herb_bloom') ? 15 : 0);
     const relGain = isLegendary ? 10 : 5;
     const pillCount =
-      (isLegendary ? 2 : 1) +
+      recipe.baseOutputCount +
+      (isLegendary ? 1 : 0) +
       (perks.includes('perk_pill_master') ? 1 : 0) +
       (cauldron.id === 'taisu_ancient' ? 1 : 0);
-    nextInv = grantInventoryItem(nextInv, 'ningqi_pill', pillCount).inventory;
+    nextInv = grantInventoryItem(nextInv, recipe.outputItemId, pillCount).inventory;
     nextChars.jiang_zhiwei = {
       ...nextChars.jiang_zhiwei,
       relation: clamp((nextChars.jiang_zhiwei?.relation ?? 0) + relGain, -100, 100),
@@ -2955,6 +3086,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       player: {
         ...cur.player,
         ap: Math.max(0, cur.player.ap - 1),
+        spiritStones: nextStones,
         cultivation: cur.player.cultivation + cultGain,
       },
       characters: nextChars,
@@ -2962,7 +3094,7 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       worldFlags: nextFlags,
     };
     const { next, justCompletedObjective } = checkAndSyncQuest(draft);
-    const summary = [`修为 +${cultGain}`, `星露凝气丹 ×${pillCount}`, `姜知微 +${relGain}`];
+    const summary = [`修为 +${cultGain}`, `${outputName} ×${pillCount}`, `姜知微 +${relGain}`];
     set({
       save: next,
       stageDialogue: {
@@ -2970,11 +3102,11 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         speakerName: '姜知微',
         mood: isLegendary ? 'shy' : 'happy',
         playerLine: isLegendary
-          ? `以【${cauldron.name}】三火完美凝丹，炼出九纹极品仙丹！`
-          : `以【${cauldron.name}】稳健控火，顺利成丹`,
+          ? `依【${recipe.name}】以【${cauldron.name}】三火完美凝丹，炼出九纹极品仙丹！`
+          : `依【${recipe.name}】以【${cauldron.name}】稳健控火，顺利成丹`,
         content: isLegendary
-          ? '丹香飘满整座百草悬圃！姜知微欣喜地拉住你衣袖：“九纹极品丹！师弟果然有丹道奇才！”'
-          : '随着炉盖轻启，一颗晶莹饱满的星露凝气丹跃入瓷瓶！',
+          ? `丹香飘满整座百草悬圃！姜知微欣喜地拉住你衣袖：“九纹极品【${outputName}】！师弟果然有丹道奇才！”`
+          : `随着炉盖轻启，温润饱满的【${outputName}】跃入瓷瓶，药香清冽！`,
         deltaSummary: summary,
       },
     });
@@ -3217,7 +3349,6 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       activeRandomEncounter: null,
     });
     await get().saveToSlot('autosave');
-    await get().createVersionSnapshot('初入仙途', initial);
     sfx.breakthrough();
   },
 
@@ -3274,7 +3405,10 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     try {
       const record = buildSaveSlotRecord(cur, slotId, note);
       await putSaveSlot<XiuxianSaveState>(record);
-      await get().refreshSlots();
+      // 自动存档不再每次全量拉取全部槽位进内存，仅手动存盘或打开存档面板时刷新列表
+      if (slotId !== 'autosave') {
+        await get().refreshSlots();
+      }
     } catch {
       // ignore
     }
@@ -3333,7 +3467,6 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         selectedChatChar: normalized.story.activeCharacterId || 'shen_yanqiu',
       });
       await get().saveToSlot('autosave');
-      await get().createVersionSnapshot('导入存档备份', normalized);
       sfx.chimeReward();
       return { ok: true, message: `已成功导入【${normalized.player.name}】的存档！` };
     } catch {
@@ -3589,8 +3722,24 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
           onToken: (visible) => set({ chatStreamingText: visible }),
         });
         const extracted = extractStructuredBlock<ParsedChatState>(raw, CHAT_STATE_START, CHAT_STATE_END);
-        replyText = extracted.narrative || raw.trim();
-        parsed = extracted.state ?? {};
+        const arbitrated = parseAndArbitrateAiIntent(
+          extracted.narrative || raw.trim(),
+          withPlayerMsg,
+          cid,
+          get().activeSceneId,
+        );
+        replyText = arbitrated.cleanText;
+        parsed = { ...(extracted.state ?? {}) };
+        if (arbitrated.intent && arbitrated.arbitration.allowed) {
+          if (arbitrated.arbitration.grantItem) parsed.grantItem = arbitrated.arbitration.grantItem;
+          if (arbitrated.arbitration.spiritStonesDelta) {
+            parsed.spiritStonesDelta = arbitrated.arbitration.spiritStonesDelta;
+          }
+          if (arbitrated.arbitration.offended) parsed.offended = true;
+          if (typeof arbitrated.arbitration.relationDelta === 'number') {
+            parsed.relationDelta = (parsed.relationDelta ?? 0) + arbitrated.arbitration.relationDelta;
+          }
+        }
       } else {
         const offline = generateOfflineChatReply(withPlayerMsg, cid, message, giftItemId);
         replyText = offline.replyText;
@@ -3671,6 +3820,14 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       timestamp: Date.now(),
     };
 
+    const memoryNote = triggeredColdShoulder
+      ? `第${nextTurn}旬因言语冒犯而闭门不见`
+      : grantedItemText
+        ? `第${nextTurn}旬当面相赠【${grantedItemText}】`
+        : giftItemId
+          ? `第${nextTurn}旬获赠心意之礼`
+          : parsed.newFact?.trim() || undefined;
+
     const draft: XiuxianSaveState = {
       ...latest,
       meta: { ...latest.meta, turnCount: nextTurn, updatedAt: Date.now() },
@@ -3687,7 +3844,9 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
           relation: nextRel,
           mood,
           lastGiftTurn: nextLastGiftTurn,
+          lastPraiseTurn: relDelta > 0 ? latest.meta.turnCount : rt.lastPraiseTurn,
           coldShoulderUntilTurn: nextColdUntil,
+          memoryNotes: memoryNote ? appendCharacterMemory(rt.memoryNotes, memoryNote) : rt.memoryNotes,
           impressionSummary: parsed.impressionUpdate?.trim() || rt.impressionSummary,
           chatHistory: [...rt.chatHistory, replyMsg],
         },
@@ -3718,9 +3877,36 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
     const cur = get().save;
     if (!cur) return;
     const def = ITEM_CATALOG[itemId];
-    if (!def?.usable || !def.effect) return;
     const slot = cur.inventory.find((i) => i.itemId === itemId && i.count > 0);
     if (!slot) return;
+
+    if (def?.unlockRecipeId) {
+      const unlocked = cur.player.unlockedRecipeIds ?? [];
+      const recipe = PILL_RECIPE_BY_ID[def.unlockRecipeId];
+      if (unlocked.includes(def.unlockRecipeId)) {
+        get().pushToast(`你早已参透【${recipe?.name ?? def.name}】，无需重复研读！`, 'gold');
+        return;
+      }
+      const nextInv = cur.inventory
+        .map((i) => (i.itemId === itemId ? { ...i, count: i.count - 1 } : i))
+        .filter((i) => i.count > 0);
+      set({
+        save: {
+          ...cur,
+          player: {
+            ...cur.player,
+            unlockedRecipeIds: [...unlocked, def.unlockRecipeId],
+          },
+          inventory: nextInv,
+        },
+      });
+      sfx.chimeReward();
+      get().pushToast(`研读丹方卷轴，成功习得【${recipe?.name ?? def.name}】！`, 'gold');
+      get().saveToSlot('autosave');
+      return;
+    }
+
+    if (!def?.usable || !def.effect) return;
 
     const elixirMult = cur.player.destinyPerks?.includes('perk_elixir_body') ? 1.35 : 1.0;
 
@@ -3810,9 +3996,6 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
       get().pushToast(res.message, 'rose');
     }
     get().saveToSlot('autosave');
-    if (res.success) {
-      void get().createVersionSnapshot(`破境 · ${getRealmDisplay(res.player.realmIndex, res.player.realmStage)}`);
-    }
   },
 
   setCombatAutoBattle: (on) => {
@@ -3956,8 +4139,11 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         if (pendingBet.round === 1) nextFlags.tournament_round_1_won = true;
         if (pendingBet.round === 2) nextFlags.tournament_round_2_won = true;
         if (pendingBet.round === 3) nextFlags.won_jiuxiao_tournament = true;
+        nextFlags.q9_tournament_won = true;
         nextTournamentWins += 1;
         betPayout = Math.round(pendingBet.betAmount * pendingBet.betOdds);
+      } else if (get().activeSceneId === 'battle_arena' && (cur.quest?.currentIndex ?? 0) === 8) {
+        nextFlags.q9_tournament_won = true;
       }
 
       const nextArt = { ...(cur.natalArtifact ?? createDefaultArtifact()) };
@@ -4050,7 +4236,6 @@ export const useXiuxianStore = create<XiuxianStore>((set, get) => ({
         'gold',
       );
       get().saveToSlot('autosave');
-      void get().createVersionSnapshot(`斗法胜利 · ${enc.title}`);
     } else {
       // 战败重伤撤退：扣气血与心境，提示先刷低阶怪、闭关破境或强化装备功法
       const injuredHp = Math.max(25, Math.round(cur.player.maxHp * 0.25));

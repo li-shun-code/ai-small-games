@@ -205,6 +205,28 @@ export const ITEM_CATALOG: Record<string, ItemDef> = {
     price: 240,
     effect: { cultivation: 125, mindset: 16 },
   },
+  scroll_recipe_huichun: {
+    id: 'scroll_recipe_huichun',
+    name: '《玉露回春散方》玉简',
+    category: 'manual',
+    rarity: 'common',
+    desc: '百草谷流出的疗伤丹方玉简，购入或研读即可解锁【玉露回春散】炼制之法。',
+    usable: true,
+    giftValue: 10,
+    price: 55,
+    unlockRecipeId: 'recipe_huichun',
+  },
+  scroll_recipe_zhuji: {
+    id: 'scroll_recipe_zhuji',
+    name: '《凝星筑基丹方》玉简',
+    category: 'manual',
+    rarity: 'rare',
+    desc: '沧溟珍宝坊秘藏的玄品丹方玉简，习得后可在赤火玄炉以上炼制【筑基破境丹】。',
+    usable: true,
+    giftValue: 16,
+    price: 160,
+    unlockRecipeId: 'recipe_zhuji',
+  },
 };
 
 export const ITEM_LIST: ItemDef[] = Object.values(ITEM_CATALOG);

@@ -495,6 +495,7 @@ export function executeCombatSkill(
   battle: CombatBattleState,
   skill: CombatSkill,
   targetUid?: string,
+  rng: () => number = Math.random,
 ): { next: CombatBattleState; vfx: SkillVfxType } {
   const units = battle.units.map((u) => ({ ...u, buffs: { ...u.buffs }, debuffs: { ...u.debuffs } }));
   const actor = units.find((u) => u.uid === battle.activeUnitUid);
@@ -543,8 +544,8 @@ export function executeCombatSkill(
         18,
         atkVal * skill.powerRatio * allySuppressScale * (300 / (300 + effDef)),
       );
-      const isCrit = Math.random() < actor.critRate;
-      const dmg = Math.round(raw * (isCrit ? 1.55 : 1) * (0.94 + Math.random() * 0.12));
+      const isCrit = rng() < actor.critRate;
+      const dmg = Math.round(raw * (isCrit ? 1.55 : 1) * (0.94 + rng() * 0.12));
 
       let remaining = dmg;
       if (t.shield > 0) {
@@ -613,7 +614,7 @@ export function executeCombatSkill(
     if (skill.gainFire) {
       spiritFire = Math.min(battle.maxSpiritFire, spiritFire + skill.gainFire);
     }
-    if (skill.fireCost === 0 && battle.activePerks?.includes('perk_fast_charge') && Math.random() < 0.6) {
+    if (skill.fireCost === 0 && battle.activePerks?.includes('perk_fast_charge') && rng() < 0.6) {
       spiritFire = Math.min(battle.maxSpiritFire, spiritFire + 1);
     }
     fireProgress += 1;
@@ -638,7 +639,7 @@ export function executeCombatSkill(
 
   const outcome = checkBattleOutcome(units);
   const lastCast: CombatCastEvent = {
-    id: Date.now() + Math.random(),
+    id: Date.now() + rng(),
     actorUid: actor.uid,
     actorName: actor.name,
     actorSide: actor.side,
@@ -678,8 +679,19 @@ export function executeCombatSkill(
   return { next: advanceActionBarToNextTurn(settled), vfx };
 }
 
-export function pickEnemySkill(actor: CombatUnit): CombatSkill {
-  if (actor.skills.length > 1 && Math.random() < 0.45) {
+/** 可复现伪随机数生成器（Mulberry32），用于稳定战斗模拟与数值回归测试 */
+export function createSeededRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function pickEnemySkill(actor: CombatUnit, rng: () => number = Math.random): CombatSkill {
+  if (actor.skills.length > 1 && rng() < 0.45) {
     return actor.skills[1];
   }
   return actor.skills[0];
