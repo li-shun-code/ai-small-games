@@ -17,23 +17,23 @@ import { useLLMStore } from '../store/useLLMStore';
 const FEATURE_PILLARS = [
   {
     icon: BookOpen,
-    title: '五幕十二回长卷',
-    desc: '从云台观星到星渊斩龙，每一幕皆有分支抉择与多重飞升结局。',
+    title: '三幕谍战大案',
+    desc: '药圃失方、云崖灭口、星台摊牌，夜半择策必留物证破绽，步步紧逼。',
   },
   {
     icon: Heart,
-    title: '十五红颜与同门',
-    desc: '由初识至道侣五阶羁绊，当面论道、赠礼相伴，解锁专属红尘奇遇。',
+    title: '二十一人全员入局',
+    desc: '正道六女、中立四女、魔道五女与六位宗门长老皆有暗线与筹码可交易。',
   },
   {
     icon: Flame,
-    title: '丹方炼丹与古阵',
-    desc: '寻访五卷古丹方控火成丹，破译宗门古阵机关，步步突破炼气金丹。',
+    title: '白昼三步反侦察',
+    desc: '每案仅三点行动力：毁灭痕迹、借刀嫁祸、买不在场证明，或暗中反水。',
   },
   {
     icon: Swords,
-    title: '策略回合斗法',
-    desc: '携红颜助战、灵宠护道，布阵御剑迎战十六大外域妖兽与天骄大比。',
+    title: '五轮当面审讯博弈',
+    desc: '直面主审官盘问，呈递证物、甩锅替罪羊或自由辩驳，怀疑值与说服度一念定局。',
   },
 ];
 
@@ -43,6 +43,9 @@ export function HubPage() {
   const configured = isConfigured();
 
   const flagship = GAME_REGISTRY.find((g) => g.status === 'playable') ?? GAME_REGISTRY[0];
+  const otherPlayableGames = GAME_REGISTRY.filter(
+    (g) => g.status === 'playable' && g.id !== flagship.id,
+  );
   const upcomingGames = GAME_REGISTRY.filter((g) => g.status !== 'playable');
 
   return (
@@ -140,11 +143,11 @@ export function HubPage() {
                   }}
                 >
                   <Swords className="h-4 w-4 text-[#C5A46D]" />
-                  踏入九霄仙途
+                  潜入太素观星阁
                   <ArrowRight className="h-4 w-4 text-[#C5A46D]" />
                 </Button>
                 <span className="text-xs text-[#E8DFCA]/60">
-                  离线即可畅玩全篇主线，连接灵犀后可自由论道
+                  离线即可畅玩全篇谍案，连接灵犀后可自由辩驳审讯
                 </span>
               </div>
             </div>
@@ -169,6 +172,57 @@ export function HubPage() {
             );
           })}
         </section>
+
+        {/* 其余已登阁可玩作品 */}
+        {otherPlayableGames.length > 0 && (
+          <section className="mt-10 border-t border-[#C5A46D]/15 pt-7">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="font-serif-cn text-base font-semibold tracking-wider text-[#C5A46D]">
+                已登阁作品
+              </h3>
+              <span className="text-xs text-[#E8DFCA]/50">同世界观前作，可随时切入游玩</span>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {otherPlayableGames.map((game) => (
+                <div
+                  key={game.id}
+                  className="group relative overflow-hidden rounded-2xl border border-[#C5A46D]/30 bg-[#121923]/85 p-5 transition hover:border-[#C5A46D]/70"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h4 className="font-serif-cn text-lg font-bold text-[#E8DFCA]">
+                        {game.title}
+                      </h4>
+                      <p className="mt-1 text-xs text-[#C5A46D]/80">{game.subtitle}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-[#C5A46D]/40 bg-[#24352F] px-2.5 py-0.5 text-[10px] text-[#C5A46D]">
+                      现已可玩
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-xs leading-6 text-[#E8DFCA]/70">{game.description}</p>
+                  <div className="mt-4 flex items-center justify-between">
+                    <span className="flex items-center gap-1 text-[11px] text-[#E8DFCA]/55">
+                      <Clock className="h-3 w-3 text-[#C5A46D]/70" />
+                      {game.estimatedTime}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 border-[#C5A46D]/45 bg-[#24352F]/70 text-[#E8DFCA] hover:border-[#C5A46D] hover:bg-[#24352F]"
+                      onClick={() => {
+                        sfx.pageTurn();
+                        navigate(game.routePath);
+                      }}
+                    >
+                      <span>进入游玩</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-[#C5A46D]" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* 即将登阁预告 */}
         {upcomingGames.length > 0 && (

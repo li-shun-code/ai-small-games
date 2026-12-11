@@ -2,6 +2,20 @@ import type { GameManifest } from '@/core/types';
 
 export const GAME_REGISTRY: GameManifest[] = [
   {
+    id: 'qianyuan-dieying',
+    title: '潜渊谍影',
+    subtitle: '太素观星阁 · 仙侠双面卧底与当面审讯博弈',
+    description:
+      '你表面是太素观星阁新晋执事，暗地里却是血魔教安插的暗桩「子规」。三桩惊天宗门奇案接连爆发：夜半密谋留下真实破绽，白昼有限行动力奔走六处、周旋二十一位红颜与长老，毁证、嫁祸、买不在场证明或反水倒戈，终赴刑律堂五轮当面审讯，一语定生死。',
+    tags: ['仙侠谍战', '双面卧底', '21人全员入局', '当面审讯', '六重结局'],
+    requiresAI: true,
+    supportsOfflineDemo: true,
+    estimatedTime: '约 30 分钟 / 多周目',
+    coverImage: './assets/games/wendao-hongchen/bg_snow_sword_peak.webp',
+    routePath: '/games/qianyuan-dieying',
+    status: 'playable',
+  },
+  {
     id: 'wendao-hongchen',
     title: '问道红尘',
     subtitle: '九霄浮洲 · 古典仙侠剧情与策略斗法',
