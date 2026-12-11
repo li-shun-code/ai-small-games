@@ -428,6 +428,65 @@ export function generateOfflineChatReply(
     };
   }
 
+  // 3.5 悬疑主线「套话与松口」：玩家拿线索追问旧案/星盘/飞升秘密
+  const clueProbePattern = /(星盘|飞升|旧案|三年前|师父|饲龙|引煞|铜铃|妹妹|剑魄|暗市|玉牌|血书|真相|秘密|牧仙)/;
+  if (clueProbePattern.test(msg)) {
+    const trusted = rt.relation >= 45;
+    const clueReplies: Partial<Record<CharacterId, { guarded: string; open: string; thought: string }>> = {
+      shen_yanqiu: {
+        guarded: '“……你从何处听来的这些旧事？有些门中秘辛，炼气筑基的修为碰不得，莫要再追问了。”',
+        open: '“十年前我亲手送妹妹登上星台飞升……若剑冢血书所言非虚，剑雪峰底日夜哀鸣的裂星剑魄，莫非真是她？师弟，若查到确证，务必第一个告诉我。”',
+        thought: '他竟也在查星台旧案……难道当年的飞升真有蹊跷？',
+      },
+      jiang_zhiwei: {
+        guarded: '“我、我只是个守药圃的丹修，三年前星台的事我什么都没看见！……你胸口若还疼，记得按时服我给的药粉。”',
+        open: '“其实三年前你师父出事那夜，我起夜照料药田，亲眼见有执事长老提着染血星剑走出星台……是我胆小，三年来只敢偷偷替你配压制星煞的禁药。”',
+        thought: '憋了三年的秘密，终究还是瞒不住他了。',
+      },
+      xie_fuguang: {
+        guarded: '“呵呵，星盘与飞升的大买卖，可不是随口打听就能换来的情报。小道友，你拿什么与姐姐交换？”',
+        open: '“实话告诉你吧，大长老逼我嫁给萧沉，是想拿沧溟星仪换太素星潮的免死牌。起初我确实想拿你当搅局的棋子，可现在……我不想看你死在星盘下。”',
+        thought: '他看穿我最初的算计了，却还是肯站在我这边。',
+      },
+      pei_shuying: {
+        guarded: '“别跟我提毁掉星盘的事！我烬火锻庭的百炼神炉就靠星盘地火撑着，你若动了星盘，我全宗传承怎么办？”',
+        open: '“寒潭饲龙碑上的字我亲眼见了……若真要拿活人道果去喂龙，这地火我宁可不要！你若真有重铸星轨的法子，我烬火锻庭陪你赌这一局！”',
+        thought: '一边是宗门传承，一边是九霄公道……真是两难。',
+      },
+      yun_qingluo: {
+        guarded: '“天机不可轻泄。幽微斋的死卦曾指你为倾覆九霄的灾星，你此刻的每一个抉择，我都在看着。”',
+        open: '“掌教曾命我寻机斩断你这枚变数，可我观星百年，从未见过像你这般明知死局仍敢逆天而行的人。这一次，我愿违逆师门替你改命。”',
+        thought: '或许死卦所指的毁灭，毁的本就是那座吃人的旧阵。',
+      },
+      su_wanxing: {
+        guarded: '“那、那块沧溟暗市玉牌的事我真不知情！三年前我只当是寻常修补阵纹的委托，你别这么看着我……”',
+        open: '“对不起……三年前替蒙面长老修补星盘阵纹的人就是我。我查过底档，那道阵纹改完三日后你师父就出事了。无论你要毁阵还是重铸，我都豁出命帮你！”',
+        thought: '说出来反而松了口气，哪怕他恨我，我也认了。',
+      },
+      murong_fei: {
+        guarded: '“哟，太素宗的小乖乖也开始怀疑自家老底了？想知道百年前正道怎么把我们打成魔教的，拿点真本事来换呀。”',
+        open: '“百年前我绯月一脉本也是名门正派，只因拒绝把宗门天骄送去填太素星盘的牧仙大阵，才被污成魔教！这回若能联手斩了那条老龙，正邪之名便由我们重写！”',
+        thought: '终于有个太素弟子，肯睁眼看这百年谎言了。',
+      },
+    };
+    const spec = clueReplies[characterId];
+    return {
+      replyText: spec
+        ? trusted
+          ? spec.open
+          : spec.guarded
+        : trusted
+          ? `“此事牵连太素星盘百年隐秘，既已查到这一步，你务必万分小心——${def.secretHook}”`
+          : `“……你打听的这些旧事干系太大，隔墙有耳，待你我交情更深些再谈吧。”`,
+      parsed: {
+        mood: trusted ? 'worried' : 'surprised',
+        relationDelta: trusted ? 4 : 2,
+        innerThought: spec?.thought ?? '他竟然已经查到了这一层……',
+        newFact: trusted ? `当面追问${def.name}，获知其与星盘旧案相关的隐秘。` : '',
+      },
+    };
+  }
+
   // 4. 夸赞 / 关心 / 倾诉（带角色专长偏好与同旬防刷衰减）
   const profile = HEROINE_PROFILES[characterId];
   const hitPreferredTopic = Boolean(profile?.preferredTopics.test(msg));
