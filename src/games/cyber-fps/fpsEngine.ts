@@ -63,6 +63,8 @@ interface EnemyEntity {
   strafeDir: number;
   strafeTimer: number;
   hitFlashTimer: number;
+  mixer?: THREE.AnimationMixer;
+  hasHiPoly?: boolean;
 }
 
 interface EnemyBullet {
@@ -138,6 +140,7 @@ export class CyberFPSEngine {
   private tracers: TracerBeam[] = [];
   private sparks: SparkParticle[] = [];
   private pickups: PickupItem[] = [];
+  private showcaseGroup = new THREE.Group();
   private nextEnemyId = 1;
 
   // 第一人称武器模型
@@ -242,6 +245,7 @@ export class CyberFPSEngine {
 
     this.setupLighting();
     this.buildArena();
+    this.buildReadyShowcase();
     this.buildWeaponViewmodel();
     this.bindEvents();
 
@@ -268,6 +272,35 @@ export class CyberFPSEngine {
     const p2 = new THREE.PointLight(0xf472b6, 2.5, 45);
     p2.position.set(16, 8, 16);
     this.scene.add(p1, p2);
+  }
+
+  private buildReadyShowcase(): void {
+    this.showcaseGroup.position.set(0, 0, 16);
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.35, 1.55, 0.18, 32),
+      new THREE.MeshToonMaterial({ color: 0x1e293b }),
+    );
+    pedestal.position.y = 0.09;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.42, 0.045, 12, 48).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xf472b6 }),
+    );
+    ring.position.y = 0.19;
+    const keyLight = new THREE.PointLight(0xfff1f2, 3.2, 12);
+    keyLight.position.set(1.5, 3.0, 2.5);
+    this.showcaseGroup.add(pedestal, ring, keyLight);
+    this.scene.add(this.showcaseGroup);
+
+    loadCachedGLTF('./assets/models/anime_valkyrie.vrm').then((gltf) => {
+      if (!gltf || this.disposed) return;
+      const model = cloneNormalizedModel(gltf, {
+        targetHeight: 2.35,
+        rotateY: 0,
+        doubleSide: true,
+      });
+      model.position.y = 0.18;
+      this.showcaseGroup.add(model);
+    });
   }
 
   private buildArena(): void {
@@ -565,6 +598,7 @@ export class CyberFPSEngine {
   }
 
   public startGame(): void {
+    this.showcaseGroup.visible = false;
     this.clearDynamicEntities();
     const op = OPERATOR_BY_ID[this.operatorId];
     this.maxHp = op.maxHp;
@@ -688,9 +722,9 @@ export class CyberFPSEngine {
 
     for (let i = 0; i < count; i++) {
       let kind: EnemyKind = 'trooper';
-      if (waveNum >= 2 && i % 3 === 1) kind = 'rusher';
-      if (waveNum >= 3 && i === count - 1) kind = 'heavy';
-      if (waveNum === 5 && i >= count - 2) kind = 'heavy';
+      if (i % 3 === 0) kind = 'rusher';
+      else if (i % 3 === 1) kind = 'heavy';
+      else kind = 'trooper';
 
       const sp = spawnPoints[i % spawnPoints.length];
       this.spawnEnemy(kind, sp[0] + (Math.random() - 0.5) * 4, sp[1] + (Math.random() - 0.5) * 4);
@@ -698,30 +732,30 @@ export class CyberFPSEngine {
   }
 
   /**
-   * 卡通渲染多部件二次元自律女武神/机兵建模（替代纯方块）
+   * 卡通渲染多部件二次元自律女武神/机兵建模，并异步挂载真实 VRM/GLB 骨骼人物模型与奔跑动画
    */
   private spawnEnemy(kind: EnemyKind, x: number, z: number): void {
     const root = new THREE.Group();
-    const scale = kind === 'heavy' ? 1.32 : kind === 'rusher' ? 0.96 : 1.02;
+    const scale = kind === 'heavy' ? 1.24 : kind === 'rusher' ? 0.98 : 1.02;
     const primary = kind === 'heavy' ? 0xc084fc : kind === 'rusher' ? 0xf43f5e : 0x38bdf8;
-    const maxHp = kind === 'heavy' ? 240 : kind === 'rusher' ? 80 : 110;
-    const speed = kind === 'heavy' ? 3.3 : kind === 'rusher' ? 7.2 : 4.6;
+    const maxHp = kind === 'heavy' ? 210 : kind === 'rusher' ? 85 : 110;
+    const speed = kind === 'heavy' ? 3.4 : kind === 'rusher' ? 6.8 : 4.6;
+    const enemyId = this.nextEnemyId++;
 
     const armorMat = new THREE.MeshToonMaterial({ color: 0xe2e8f0 });
     const suitMat = new THREE.MeshToonMaterial({ color: 0x1e293b });
     const glowMat = new THREE.MeshBasicMaterial({ color: primary });
 
-    // 雕塑感躯干 + 胸甲
+    // 躯干碰撞与回退网格
     const bodyMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32 * scale, 0.26 * scale, 1.05 * scale, 10),
+      new THREE.CylinderGeometry(0.36 * scale, 0.3 * scale, 1.15 * scale, 10),
       armorMat,
     );
-    bodyMesh.position.y = 1.02 * scale;
+    bodyMesh.position.y = 0.96 * scale;
     bodyMesh.castShadow = true;
-    bodyMesh.userData = { enemyId: this.nextEnemyId, part: 'body' };
+    bodyMesh.userData = { enemyId, part: 'body' };
     root.add(bodyMesh);
 
-    // 护肩装甲 + 发光能量光翼
     const pauldronGeo = new THREE.SphereGeometry(0.2 * scale, 10, 8);
     const pL = new THREE.Mesh(pauldronGeo, suitMat);
     pL.position.set(-0.42 * scale, 1.38 * scale, 0);
@@ -738,22 +772,21 @@ export class CyberFPSEngine {
     wingR.rotation.z = -0.65;
     root.add(wingL, wingR);
 
-    // 二次元头盔 + 发光光环（爆头判定区）
-    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.28 * scale, 14, 12), armorMat);
-    headMesh.position.y = 1.82 * scale;
+    // 爆头判定区
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3 * scale, 14, 12), armorMat);
+    headMesh.position.y = 1.8 * scale;
     headMesh.castShadow = true;
-    headMesh.userData = { enemyId: this.nextEnemyId, part: 'head' };
+    headMesh.userData = { enemyId, part: 'head' };
     root.add(headMesh);
 
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.38 * scale, 0.12 * scale, 0.22 * scale), glowMat);
-    visor.position.set(0, 1.83 * scale, 0.18 * scale);
+    visor.position.set(0, 1.82 * scale, 0.18 * scale);
     root.add(visor);
 
     const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34 * scale, 0.025 * scale, 8, 20).rotateX(Math.PI / 2), glowMat);
     halo.position.y = 2.18 * scale;
     root.add(halo);
 
-    // 双腿
     const legGeo = new THREE.CylinderGeometry(0.11 * scale, 0.09 * scale, 0.62 * scale, 8);
     const legL = new THREE.Mesh(legGeo, suitMat);
     legL.position.set(-0.18 * scale, 0.31 * scale, 0);
@@ -766,39 +799,19 @@ export class CyberFPSEngine {
       new THREE.PlaneGeometry(1.12 * scale, 0.12),
       new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }),
     );
-    hpBg.position.y = 2.48 * scale;
+    hpBg.position.y = 2.45 * scale;
     const hpFill = new THREE.Mesh(
       new THREE.PlaneGeometry(1.06 * scale, 0.08),
       new THREE.MeshBasicMaterial({ color: primary, side: THREE.DoubleSide }),
     );
-    hpFill.position.set(0, 2.48 * scale, 0.01);
+    hpFill.position.set(0, 2.45 * scale, 0.01);
     root.add(hpBg, hpFill);
 
     root.position.set(x, 0, z);
     this.scene.add(root);
 
-    const modelPath =
-      kind === 'rusher'
-        ? './assets/models/anime_valkyrie.vrm'
-        : kind === 'heavy'
-          ? './assets/models/RobotExpressive.glb'
-          : './assets/models/Soldier.glb';
-    loadCachedGLTF(modelPath).then((gltf) => {
-      if (!gltf || this.disposed) return;
-      const hiModel = cloneNormalizedModel(gltf, 2.05 * scale, kind === 'trooper' ? Math.PI : 0);
-      const keep = new Set<THREE.Object3D>([bodyMesh, headMesh, hpBg, hpFill]);
-      for (let i = root.children.length - 1; i >= 0; i--) {
-        if (!keep.has(root.children[i])) root.remove(root.children[i]);
-      }
-      (bodyMesh.material as THREE.MeshToonMaterial).transparent = true;
-      (bodyMesh.material as THREE.MeshToonMaterial).opacity = 0;
-      (headMesh.material as THREE.MeshToonMaterial).transparent = true;
-      (headMesh.material as THREE.MeshToonMaterial).opacity = 0;
-      root.add(hiModel);
-    });
-
-    this.enemies.push({
-      id: this.nextEnemyId++,
+    const enemy: EnemyEntity = {
+      id: enemyId,
       kind,
       root,
       bodyMesh,
@@ -811,6 +824,51 @@ export class CyberFPSEngine {
       strafeDir: Math.random() > 0.5 ? 1 : -1,
       strafeTimer: 1.5 + Math.random() * 2,
       hitFlashTimer: 0,
+      hasHiPoly: false,
+    };
+    this.enemies.push(enemy);
+
+    const modelPath =
+      kind === 'rusher'
+        ? './assets/models/anime_valkyrie.vrm'
+        : kind === 'heavy'
+          ? './assets/models/RobotExpressive.glb'
+          : './assets/models/Soldier.glb';
+    loadCachedGLTF(modelPath).then((gltf) => {
+      if (!gltf || this.disposed || enemy.hp <= 0) return;
+      const hiModel = cloneNormalizedModel(gltf, {
+        targetHeight: 2.05 * scale,
+        rotateY: kind === 'trooper' ? Math.PI : 0,
+        doubleSide: true,
+      });
+      const keep = new Set<THREE.Object3D>([bodyMesh, headMesh, hpBg, hpFill]);
+      for (let i = root.children.length - 1; i >= 0; i--) {
+        if (!keep.has(root.children[i])) root.remove(root.children[i]);
+      }
+      const invisibleHitboxMat = new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        colorWrite: false,
+      });
+      (bodyMesh as THREE.Mesh).material = invisibleHitboxMat;
+      (headMesh as THREE.Mesh).material = invisibleHitboxMat;
+      bodyMesh.castShadow = false;
+      headMesh.castShadow = false;
+      enemy.hasHiPoly = true;
+      root.add(hiModel);
+
+      if (gltf.animations && gltf.animations.length > 0) {
+        const mixer = new THREE.AnimationMixer(hiModel);
+        const runClip =
+          gltf.animations.find((c) => /run/i.test(c.name)) ??
+          gltf.animations.find((c) => /walk/i.test(c.name)) ??
+          gltf.animations[0];
+        if (runClip) {
+          mixer.clipAction(runClip).play();
+        }
+        enemy.mixer = mixer;
+      }
     });
   }
 
@@ -1044,9 +1102,10 @@ export class CyberFPSEngine {
     if (this.phase === 'playing') {
       this.stepSimulation(dt);
     } else if (this.phase === 'ready') {
-      const t = now * 0.00025;
-      this.camera.position.set(Math.cos(t) * 18, 9, Math.sin(t) * 18);
-      this.camera.lookAt(0, 1.5, 0);
+      const t = now * 0.00045;
+      this.showcaseGroup.visible = true;
+      this.camera.position.set(Math.sin(t) * 4.2, 1.85, 16 + Math.cos(t) * 4.2);
+      this.camera.lookAt(0, 1.25, 16);
       this.weaponRig.visible = false;
     }
 
@@ -1156,6 +1215,7 @@ export class CyberFPSEngine {
     }
 
     for (const e of this.enemies) {
+      e.mixer?.update(dt);
       const toPlayer = new THREE.Vector3(
         this.playerPos.x - e.root.position.x,
         0,
@@ -1186,11 +1246,15 @@ export class CyberFPSEngine {
         this.resolveHorizontalCollision(e.root.position, 0.72);
       }
 
-      if (e.hitFlashTimer > 0) {
+      if (!e.hasHiPoly) {
+        if (e.hitFlashTimer > 0) {
+          e.hitFlashTimer -= dt;
+          (e.bodyMesh.material as THREE.MeshToonMaterial).color.setHex(0xff99aa);
+        } else {
+          (e.bodyMesh.material as THREE.MeshToonMaterial).color.setHex(0xe2e8f0);
+        }
+      } else if (e.hitFlashTimer > 0) {
         e.hitFlashTimer -= dt;
-        (e.bodyMesh.material as THREE.MeshToonMaterial).color.setHex(0xff99aa);
-      } else {
-        (e.bodyMesh.material as THREE.MeshToonMaterial).color.setHex(0xe2e8f0);
       }
 
       e.fireCooldown -= dt;

@@ -362,10 +362,10 @@ export default function CyberFPSPage() {
         </div>
       )}
 
-      {/* 二次元女特工选人 + 出击界面 */}
+      {/* 二次元女特工选人 + 出击界面（上方留白实时展示 3D 二次元角色建模） */}
       {hud.phase === 'ready' && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-4xl rounded-3xl border border-pink-400/40 bg-slate-950/92 p-5 shadow-[0_0_60px_rgba(244,114,182,0.2)] sm:p-7">
+        <div className="pointer-events-none absolute inset-0 z-30 flex items-end justify-center overflow-y-auto bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent p-4 pb-5">
+          <div className="pointer-events-auto w-full max-w-4xl rounded-3xl border border-pink-400/40 bg-slate-950/82 p-4 shadow-[0_0_60px_rgba(244,114,182,0.2)] backdrop-blur-md sm:p-5">
             <div className="text-center">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-pink-400/40 bg-pink-500/15 px-3 py-1 text-xs font-semibold text-pink-300">
                 <Crosshair className="h-3.5 w-3.5" />

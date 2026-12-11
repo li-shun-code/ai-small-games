@@ -414,17 +414,21 @@ export async function upgradeVehicleWithGLB(
 ): Promise<void> {
   if (vehicleId === 'cyberbike') return;
 
-  const modelUrl =
-    vehicleId === 'armored_suv'
-      ? './assets/models/toycar.glb'
-      : './assets/models/ferrari.glb';
+  const isToyCar = vehicleId === 'armored_suv';
+  const modelUrl = isToyCar
+    ? './assets/models/toycar.glb'
+    : './assets/models/ferrari.glb';
 
   const gltf = await loadCachedGLTF(modelUrl);
   if (!gltf) return;
 
-  const targetHeight = vehicleId === 'armored_suv' ? 1.55 : vehicleId === 'f1' ? 1.18 : 1.32;
-  const rotateY = vehicleId === 'armored_suv' ? Math.PI / 2 : Math.PI;
-  const hiPoly = cloneNormalizedModel(gltf, targetHeight, rotateY);
+  const targetHeight = isToyCar ? 1.52 : vehicleId === 'f1' ? 1.18 : vehicleId === 'muscle' ? 1.38 : 1.3;
+  const rotateY = isToyCar ? Math.PI / 2 : Math.PI;
+  const hiPoly = cloneNormalizedModel(gltf, {
+    targetHeight,
+    rotateY,
+    excludeNames: isToyCar ? ['fabric', 'camera'] : [],
+  });
 
   const paintMat = new THREE.MeshPhysicalMaterial({
     color: primaryHex,
@@ -450,7 +454,12 @@ export async function upgradeVehicleWithGLB(
       ? ''
       : ((mesh.material as THREE.Material)?.name || '').toLowerCase();
 
-    if (name.includes('body') || matName.includes('body') || matName.includes('paint')) {
+    if (
+      name.includes('body') ||
+      matName.includes('body') ||
+      matName.includes('paint') ||
+      (isToyCar && name.includes('toycar') && !name.includes('glass'))
+    ) {
       mesh.material = paintMat;
     } else if (name.includes('rim') || matName.includes('rim')) {
       mesh.material = rimAccentMat;
