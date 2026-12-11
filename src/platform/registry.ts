@@ -2,17 +2,31 @@ import type { GameManifest } from '@/core/types';
 
 export const GAME_REGISTRY: GameManifest[] = [
   {
-    id: 'qianyuan-dieying',
-    title: '潜渊谍影',
-    subtitle: '太素观星阁 · 仙侠双面卧底与当面审讯博弈',
+    id: 'neon-racing',
+    title: '极速霓虹：暗夜狂飙',
+    subtitle: 'Three.js 3D 竞速 · 起伏赛道与氮气漂移',
     description:
-      '你表面是太素观星阁新晋执事，暗地里却是血魔教安插的暗桩「子规」。三桩惊天宗门奇案接连爆发：夜半密谋留下真实破绽，白昼有限行动力奔走六处、周旋二十一位红颜与长老，毁证、嫁祸、买不在场证明或反水倒戈，终赴刑律堂五轮当面审讯，一语定生死。',
-    tags: ['仙侠谍战', '双面卧底', '21人全员入局', '当面审讯', '六重结局'],
-    requiresAI: true,
+      '驾驭星曜超跑征服三圈起伏霓虹高架赛道！与 5 名 AI 车手同场竞速，高速贴近对手触发「极限擦车」狂充氮气，踩上霓虹加速带飙破 380 km/h，从末位逆袭冲线夺冠。',
+    tags: ['Three.js 3D', '极速赛车', '氮气喷射', '极限擦车', '合成引擎音效'],
+    requiresAI: false,
     supportsOfflineDemo: true,
-    estimatedTime: '约 30 分钟 / 多周目',
-    coverImage: './assets/games/wendao-hongchen/bg_snow_sword_peak.webp',
-    routePath: '/games/qianyuan-dieying',
+    estimatedTime: '约 5 分钟 / 3 圈竞速',
+    coverImage: '',
+    routePath: '/games/neon-racing',
+    status: 'playable',
+  },
+  {
+    id: 'cyber-fps',
+    title: '星际突击：零号防线',
+    subtitle: 'Three.js 3D 第一人称枪战 · 三武器战术射击',
+    description:
+      '步入 3D 霓虹战术竞技场抵御 5 波机械军团！鼠标锁定第一人称视角，自由切换脉冲突击步枪、重型裂空霰弹与磁轨穿甲狙击（右键高倍开镜），瞄准头盔触发 2 倍爆头暴击。',
+    tags: ['Three.js 3D', 'FPS 枪战', '三类主武器', '爆头暴击', '2D 雷达'],
+    requiresAI: false,
+    supportsOfflineDemo: true,
+    estimatedTime: '约 8 分钟 / 5 波攻防',
+    coverImage: '',
+    routePath: '/games/cyber-fps',
     status: 'playable',
   },
   {
@@ -28,19 +42,5 @@ export const GAME_REGISTRY: GameManifest[] = [
     coverImage: './assets/games/wendao-hongchen/cover.webp',
     routePath: '/games/wendao-hongchen',
     status: 'playable',
-  },
-  {
-    id: 'coming-detective',
-    title: '浮世诡案录',
-    subtitle: '筹备中 · 古风悬疑推理',
-    description:
-      '夜雨孤驿，连环奇案。步入案发现场搜证盘问，识破证词破绽，层层揭开尘封十年的案中案。',
-    tags: ['悬疑推理', '即将登阁'],
-    requiresAI: true,
-    supportsOfflineDemo: false,
-    estimatedTime: '约 45 分钟',
-    coverImage: '',
-    routePath: '/games/detective',
-    status: 'coming_soon',
   },
 ];
