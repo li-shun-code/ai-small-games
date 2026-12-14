@@ -5,6 +5,7 @@ import { HubPage } from '@/platform/views/HubPage';
 
 // 路由级代码分割：游戏大厅不打包具体游戏模块，保证首屏极速加载
 const WendaoGamePage = lazy(() => import('@/games/wendao-hongchen/WendaoGamePage'));
+const XiangqinGamePage = lazy(() => import('@/games/xiangqin-simulator/XiangqinGamePage'));
 const NeonRacingPage = lazy(() => import('@/games/neon-racing/NeonRacingPage'));
 const CyberFPSPage = lazy(() => import('@/games/cyber-fps/CyberFPSPage'));
 
@@ -22,6 +23,7 @@ export default function App() {
       <Suspense fallback={<GameLoadingFallback />}>
         <Routes>
           <Route path="/" element={<HubPage />} />
+          <Route path="/games/xiangqin-simulator" element={<XiangqinGamePage />} />
           <Route path="/games/neon-racing" element={<NeonRacingPage />} />
           <Route path="/games/cyber-fps" element={<CyberFPSPage />} />
           <Route path="/games/wendao-hongchen" element={<WendaoGamePage />} />

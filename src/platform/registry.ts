@@ -2,6 +2,20 @@ import type { GameManifest } from '@/core/types';
 
 export const GAME_REGISTRY: GameManifest[] = [
   {
+    id: 'xiangqin-simulator',
+    title: '相亲模拟器',
+    subtitle: '实景都市恋爱 × 4大男主 × 《完蛋》分支回溯 × AI双模微信',
+    description:
+      '4位不同家境、学历、存款与专属机制的男主角任选！攻略6位风格迥异、戒心极高的真人画风女嘉宾：平日上班攒钱交房租、手机微信语音拉扯（支持无AI固定选项与AI自由对话改写分支）、8大城市地图约会、同居磨合与见家长领证，并附可随时回溯的《完蛋》式剧情分支图。',
+    tags: ['实景恋爱', '4位男主', '6位女嘉宾', '分支回溯', 'AI双模', 'Edge-TTS配音'],
+    requiresAI: false,
+    supportsOfflineDemo: true,
+    estimatedTime: '约 30 分钟 / 多结局',
+    coverImage: './assets/games/xiangqin-simulator/cover.webp',
+    routePath: '/games/xiangqin-simulator',
+    status: 'playable',
+  },
+  {
     id: 'neon-racing',
     title: '极速霓虹：暗夜狂飙',
     subtitle: 'Three.js 3D 曲面建模竞速 · 5 款座驾任选',
